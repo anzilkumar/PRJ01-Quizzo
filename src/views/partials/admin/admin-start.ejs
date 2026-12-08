@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="description" content="Quizzo administration · <%= page.title %>" />
+        <title>Quizzo · Admin Portal</title>
+        <script>
+            (function () {
+                try {
+                    if (localStorage.getItem('quizzo-admin-theme') === 'dark') {
+                        document.documentElement.classList.add('admin-dark');
+                    }
+                } catch (e) {}
+            })();
+        </script>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@500;600;700&display=swap"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="https://unpkg.com/lucide-static@latest/font/lucide.css" />
+        <link rel="stylesheet" href="/css/admin/admin.css" />
+        <% if (page.nav === 'profile') { %>
+        <link rel="stylesheet" href="/css/admin/admin-profile.css" />
+        <% } %>
+    </head>
+    <body class="admin-body">
+        <div class="admin-frame">
+            <aside class="admin-sidebar" id="admin-sidebar">
+                <a class="admin-brand" href="/admin/overview" aria-label="Quizzo admin home"
+                    ><span class="brand-mark">Q.</span><span>ADMIN PORTAL</span></a
+                >
+                <div class="sidebar-label">WORKSPACE</div>
+                <nav class="admin-nav" aria-label="Administration">
+                    <%
+        const navItems = [
+          { key: 'overview', href: '/admin/overview', label: 'Overview', icon: 'layout-dashboard' },
+          { key: 'quizzes', href: '/admin/quizzes', label: 'Quizzes', icon: 'notebook-tabs' },
+          { key: 'contests', href: '/admin/contests', label: 'Contests', icon: 'trophy' },
+          { key: 'categories', href: '/admin/categories', label: 'Categories', icon: 'shapes' },
+          { key: 'users', href: '/admin/users', label: 'Users', icon: 'users-round' },
+          { key: 'certificates', href: '/admin/certificates', label: 'Certificates', icon: 'badge-check' },
+          { key: 'sales', href: '/admin/sales', label: 'Sales & Revenue', icon: 'chart-no-axes-combined' },
+          { key: 'feedback', href: '/admin/feedback', label: 'Feedback and Complaints', icon: 'message-square-warning' }
+        ];
+        navItems.forEach((item) => {
+          const active = page.nav === item.key;
+      %>
+                    <a
+                        class="admin-nav-link <%= active ? 'is-active' : '' %>"
+                        href="<%= item.href %>"
+                        <%= active ? 'aria-current="page"' : '' %>
+                        ><i data-lucide="<%= item.icon %>"></i
+                        ><span><%= item.label %></span><% if (active) { %><span
+                            class="nav-mark"
+                        ></span
+                        ><% } %></a
+                    >
+                    <% }); %>
+                </nav>
+                <div class="sidebar-foot"><span>QUIZZO · © 2026 All rights reversed</span></div>
+            </aside>
+            <button
+                class="sidebar-scrim"
+                type="button"
+                aria-label="Close menu"
+                data-close-menu
+                hidden
+            ></button>
+            <main class="admin-main">
+                <header class="admin-topbar">
+                    <button
+                        class="icon-button mobile-menu"
+                        type="button"
+                        aria-label="Open menu"
+                        data-open-menu
+                    >
+                        <i data-lucide="menu"></i>
+                    </button>
+                    <div class="crumb">
+                        QUIZZO <span>/</span> <b><%= page.title.toUpperCase() %></b>
+                    </div>
+                    <div class="top-actions">
+                        <time
+                            class="top-date"
+                            data-live-clock
+                            aria-label="Local date and time"
+                        ></time
+                        ><button
+                            class="icon-button"
+                            type="button"
+                            data-theme-toggle
+                            aria-label="Switch to dark mode"
+                            aria-pressed="false"
+                        >
+                            <i data-lucide="moon"></i></button
+                        ><button
+                            class="profile-button"
+                            type="button"
+                            data-menu-toggle
+                            aria-expanded="false"
+                            aria-haspopup="true"
+                            aria-controls="admin-profile-menu"
+                        >
+                            <span class="profile-copy"><b>Admin</b><small>Workspace</small></span
+                            ><span class="avatar" aria-hidden="true">A</span
+                            ><i
+                                class="profile-arrow"
+                                data-lucide="chevron-down"
+                                aria-hidden="true"
+                            ></i>
+                        </button>
+                        <div class="profile-menu" id="admin-profile-menu" data-profile-menu hidden>
+                            <a class="profile-menu-item" href="/admin/profile"
+                                ><i data-lucide="user-round" aria-hidden="true"></i
+                                ><span>Profile</span></a
+                            ><button
+                                class="profile-menu-item profile-menu-item--logout"
+                                type="button"
+                                disabled
+                                title="Logout is outside this frontend task"
+                            >
+                                <i data-lucide="log-out" aria-hidden="true"></i><span>Logout</span>
+                            </button>
+                        </div>
+                    </div>
+                </header>
+                <div class="admin-content">
+                    <div class="page-heading">
+                        <div>
+                            <div class="eyebrow">
+                                <span class="eyebrow-rule"></span><%= page.eyebrow %>
+                            </div>
+                            <h1><%= page.title %></h1>
+                            <p><%= page.intro %></p>
+                        </div>
+                        <% if (page.action) { %><a
+                            class="button button-primary"
+                            href="<%= page.action %>"
+                            ><i data-lucide="plus"></i><%= page.actionLabel %></a
+                        ><% } %>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </body>
+</html>

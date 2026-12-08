@@ -1,0 +1,58 @@
+<%- include('../../partials/admin/admin-start', { page }) %>
+<%# TODO [ADMIN-FORM-01]: CONNECT ADMIN FORMS TO FEATURE LIFECYCLES %>
+<%# Priority: HIGH %>
+<%# Depends on: Cycle 02 admin authorization and the relevant category/quiz/contest cycle %>
+<%# Implementation steps: select the correct create/edit route; load persisted edit values; validate all fields on the server; populate category options from storage; preserve safe input/errors; persist through the owning service/repository. %>
+<%# Responsibility: route/controller handle HTTP; feature service validates lifecycle rules; this view renders state. %>
+<%# Expected outcome: category/quiz/contest forms create or update the selected authorized record. %>
+<%# Completion criteria: create/edit, invalid input, missing record, unauthorized access, and persistence are verified. %>
+<%# Concepts: server validation, resource authorization, form state, service boundaries. %>
+<div class="sample-note">
+    <i data-lucide="info"></i><span>Form persistence will be connected in the related feature cycle.</span>
+</div>
+<form class="panel editor-form" data-editor-form>
+    <div class="editor-intro">
+        <div class="eyebrow">DETAILS</div>
+        <p>Enter the details required for this record.</p>
+    </div>
+    <div class="form-grid">
+        <label class="field field-wide"
+            ><span><%= page.kind === 'quiz' ? 'Quiz title' : 'Competition name' %></span
+            ><input name="title" placeholder="Give it a thoughtful name" required /></label
+        ><label class="field"
+            ><span>Category</span
+            ><select>
+                <option value="">Select a category</option>
+                <% (typeof categories !== 'undefined' && Array.isArray(categories) ? categories : []).forEach((category) => { %>
+                <option value="<%= category.id %>"><%= category.name %></option>
+                <% }); %>
+            </select></label
+        ><label class="field"
+            ><span>Status</span
+            ><select>
+                <option>Draft</option>
+                <option>Published</option>
+                <option>Scheduled</option>
+            </select></label
+        ><label class="field field-wide"
+            ><span>Description</span
+            ><textarea rows="4" placeholder="A short introduction"></textarea></label
+        ><% if (page.kind === 'quiz') { %><label class="field"
+            ><span>Number of questions</span
+            ><input type="number" min="1" placeholder="e.g. 12" /></label
+        ><label class="field"
+            ><span>Estimated duration</span><input placeholder="e.g. 8 minutes" /></label
+        ><% } else { %><label class="field"
+            ><span>Opens</span><input type="date" /></label
+        ><label class="field"><span>Closes</span><input type="date" /></label
+        ><% } %>
+    </div>
+    <div class="form-actions">
+        <a class="button button-quiet" href="/admin/<%= page.kind === 'quiz' ? 'quizzes' : 'competitions' %>">Cancel</a
+        ><button class="button button-primary" type="submit">
+            <i data-lucide="eye"></i>Preview form
+        </button>
+    </div>
+</form>
+<div class="toast" role="status" aria-live="polite" data-toast-box hidden></div>
+<%- include('../../partials/admin/admin-end') %>

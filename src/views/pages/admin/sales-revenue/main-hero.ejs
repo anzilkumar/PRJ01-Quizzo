@@ -1,0 +1,120 @@
+<% const salesSummary = typeof summary !== 'undefined' && summary ? summary : {}; %>
+<% const salesTransactions = typeof transactions !== 'undefined' && Array.isArray(transactions) ? transactions : []; %>
+<% const salesSeries = typeof revenueSeries !== 'undefined' && Array.isArray(revenueSeries) ? revenueSeries : []; %>
+
+<%- include('../../../partials/admin/admin-start', { page }) %>
+<div class="sample-note">
+    <i data-lucide="info"></i
+    ><span
+        >Financial figures will appear when verified transaction data is available.</span
+    >
+</div>
+<section class="sales-toolbar">
+    <div class="range-tabs" role="tablist" aria-label="Date range">
+        <button class="range-tab active" type="button" role="tab" aria-selected="true">
+            7 days</button
+        ><button class="range-tab" type="button" role="tab" aria-selected="false">30 days</button
+        ><button class="range-tab" type="button" role="tab" aria-selected="false">90 days</button>
+    </div>
+    <label class="filter-select date-select"
+        ><i data-lucide="calendar-days"></i
+        ><select aria-label="Sales date range">
+            <option value="">Select a reporting period</option>
+        </select></label
+    >
+</section>
+<section class="stat-grid sales-stats">
+    <article class="stat-card">
+        <div class="stat-top"><span>GROSS REVENUE</span><i data-lucide="indian-rupee"></i></div>
+        <strong><%= salesSummary.grossRevenue ?? '—' %></strong>
+        <div class="stat-bottom">Selected period</div>
+    </article>
+    <article class="stat-card">
+        <div class="stat-top"><span>TRANSACTIONS</span><i data-lucide="receipt-text"></i></div>
+        <strong><%= salesSummary.transactionCount ?? '—' %></strong>
+        <div class="stat-bottom">Selected period</div>
+    </article>
+    <article class="stat-card">
+        <div class="stat-top">
+            <span>AVERAGE ORDER</span><i data-lucide="chart-no-axes-combined"></i>
+        </div>
+        <strong><%= salesSummary.averageOrder ?? '—' %></strong>
+        <div class="stat-bottom">Selected period</div>
+    </article>
+</section>
+<section class="panel chart-panel sales-chart-panel">
+    <div class="panel-heading">
+        <div>
+            <div class="eyebrow">SALES / SELECTED PERIOD</div>
+            <h2>Revenue, over time</h2>
+        </div>
+        <button class="button button-quiet" type="button" data-export-report>
+            <i data-lucide="download"></i>Export
+        </button>
+    </div>
+    <div class="chart-total"><strong><%= salesSummary.grossRevenue ?? '—' %></strong><span><%= salesSummary.periodLabel || 'Selected period' %></span></div>
+    <div class="chart chart-large" role="img" aria-label="Revenue chart for the selected period">
+        <div class="chart-y">
+            <% if (salesSeries.length && Array.isArray(salesSeries[0].scaleLabels)) { %>
+            <% salesSeries[0].scaleLabels.forEach((label) => { %><span><%= label %></span><% }); %>
+            <% } %>
+        </div>
+        <div class="chart-area">
+            <div class="chart-gridlines"><i></i><i></i><i></i><i></i><i></i></div>
+            <% if (salesSeries.length && salesSeries[0].svgPath) { %>
+            <svg viewBox="0 0 700 190" preserveAspectRatio="none" aria-hidden="true">
+                <path
+                    class="chart-fill"
+                    d="<%= salesSeries[0].svgAreaPath %>"
+                />
+                <path
+                    class="chart-stroke"
+                    d="<%= salesSeries[0].svgPath %>"
+                />
+            </svg>
+            <% } %>
+            <div class="chart-x">
+                <% salesSeries.forEach((point) => { %><span><%= point.label %></span><% }); %>
+            </div>
+        </div>
+    </div>
+</section>
+<section class="panel table-panel transactions">
+    <div class="panel-heading">
+        <div>
+            <div class="eyebrow">TRANSACTION ACTIVITY</div>
+            <h2>Transactions</h2>
+        </div>
+        <label class="search-box"
+            ><i data-lucide="search"></i
+            ><input type="search" placeholder="Search transactions" data-search
+        /></label>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>REFERENCE</th>
+                    <th>DATE</th>
+                    <th>ITEM</th>
+                    <th>AMOUNT</th>
+                    <th>STATUS</th>
+                </tr>
+            </thead>
+            <tbody data-rows>
+                <% salesTransactions.forEach((transaction) => { %>
+                <tr data-row>
+                    <td class="mono"><%= transaction.reference %></td>
+                    <td><%= transaction.date %></td>
+                    <td><%= transaction.item %></td>
+                    <td><%= transaction.amount %></td>
+                    <td><span class="status-pill"><span></span><%= transaction.status %></span></td>
+                </tr>
+                <% }); %>
+            </tbody>
+        </table>
+        <div class="empty-state" data-empty <%= salesTransactions.length ? 'hidden' : '' %>>No transactions available.</div>
+    </div>
+</section>
+<div class="toast" role="status" aria-live="polite" data-toast-box hidden></div>
+<%- include('../../../partials/admin/admin-end') %>

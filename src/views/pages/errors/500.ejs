@@ -1,0 +1,46 @@
+<% if (isAdmin) { %>
+<!doctype html>
+<html lang="en"><head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="<%= message %>" /><title>Quizzo · Admin Portal</title>
+    <script>(function(){try{if(localStorage.getItem('quizzo-admin-theme')==='dark')document.documentElement.classList.add('admin-dark')}catch(e){}})();</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://unpkg.com/lucide-static@latest/font/lucide.css" /><link rel="stylesheet" href="/css/admin/admin.css" />
+    <style>
+        .error-screen { min-height: 100dvh; display: grid; place-items: center; padding: clamp(1rem, 5vw, 3rem); background: var(--a-bg); color: var(--a-ink); }
+        .error-card { width: min(100%, 38rem); padding: clamp(2rem, 7vw, 4rem); text-align: center; background: var(--a-surface); border: 1px solid var(--a-border); border-radius: var(--a-radius); box-shadow: 0 18px 48px rgba(32, 38, 43, .1); }
+        .error-icon { display: inline-grid; width: 3.5rem; height: 3.5rem; place-items: center; margin-bottom: 1rem; border-radius: 50%; background: var(--a-burgundy-soft); color: var(--a-burgundy); font-size: 1.5rem; }
+        .error-code { margin-bottom: .4rem; color: var(--a-burgundy); font: 500 clamp(3.5rem, 14vw, 6rem)/1 var(--a-mono); }
+        .error-card h1 { margin-bottom: .75rem; font: 600 clamp(1.5rem, 5vw, 2rem)/1.25 var(--a-serif); }
+        .error-message { margin: 0 auto 1.75rem; max-width: 29rem; color: var(--a-muted); overflow-wrap: anywhere; }
+        .error-action { display: inline-flex; min-height: 2.8rem; align-items: center; justify-content: center; gap: .5rem; padding: .65rem 1.1rem; border-radius: 8px; background: var(--a-burgundy); color: #fff; font-weight: 600; text-decoration: none; }
+        .error-action:hover { filter: brightness(1.08); }
+        .admin-dark .error-card { box-shadow: 0 18px 48px rgba(0, 0, 0, .25); }
+    </style>
+</head><body class="admin-body"><main class="error-screen" aria-labelledby="error-title"><section class="error-card">
+    <span class="error-icon" aria-hidden="true"><i class="icon icon-triangle-alert"></i></span>
+    <p class="error-code"><%= statusCode %></p><h1 id="error-title">Something Went Wrong</h1>
+    <p class="error-message"><%= message %></p><a class="error-action" href="/admin/overview"><i class="icon icon-arrow-left" aria-hidden="true"></i>Admin overview</a>
+</section></main></body></html>
+<% } else { %>
+<!DOCTYPE html>
+<html lang="en" class="dark"><head>
+    <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="<%= message %>" /><title>Quizzo.</title>
+    <script src="/js/shared/theme.js"></script>
+    <link rel="stylesheet" href="/css/base/theme.css" />
+    <style>
+        .error-page { min-height: 100dvh; display: grid; place-items: center; padding: clamp(1rem, 5vw, 3rem); }
+        .error-card { width: min(100%, 34rem); padding: clamp(2rem, 7vw, 4rem); text-align: center; background: var(--color-card); border: 1px solid var(--color-border); border-radius: var(--radius-xl); box-shadow: 0 18px 50px var(--color-shadow-card); }
+        .error-code { margin-bottom: .5rem; color: var(--color-accent); font: 800 clamp(4rem, 16vw, 7rem)/1 var(--font-display); letter-spacing: -.07em; }
+        .error-card h1 { margin-bottom: .75rem; font: 700 clamp(1.5rem, 5vw, 2rem)/1.25 var(--font-display); }
+        .error-message { margin: 0 auto 1.75rem; max-width: 28rem; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+        .error-action { display: inline-flex; align-items: center; justify-content: center; min-height: 2.9rem; padding: .7rem 1.5rem; color: #fff; background: var(--color-accent); border-radius: var(--radius-md); font-weight: 600; text-decoration: none; }
+        .error-action:hover { background: var(--color-accent-hover); }
+    </style>
+</head><body class="quizzo-body"><main class="error-page" aria-labelledby="error-title"><section class="error-card">
+    <p class="error-code"><%= statusCode %></p><h1 id="error-title">Something Went Wrong</h1>
+        <p class="error-message"><%= message %></p><a class="error-action" href="<%= goBackUrl %>">Go Back</a>
+</section></main></body></html>
+<% } %>

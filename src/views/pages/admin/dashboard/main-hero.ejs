@@ -1,0 +1,108 @@
+<% const dashboardStats = typeof statistics !== 'undefined' && statistics ? statistics : {}; %>
+<% const dashboardRevenue = typeof revenueSeries !== 'undefined' && Array.isArray(revenueSeries) ? revenueSeries : []; %>
+<% const dashboardActivity = typeof recentActivity !== 'undefined' && Array.isArray(recentActivity) ? recentActivity : []; %>
+<% const dashboardFocus = typeof focusItems !== 'undefined' && Array.isArray(focusItems) ? focusItems : []; %>
+
+<%- include('../../../partials/admin/admin-start', { page }) %>
+<div class="sample-note">
+    <i data-lucide="info"></i><span>Dashboard metrics will appear when connected data is available.</span>
+</div>
+<section class="stat-grid" aria-label="Overview statistics">
+    <article class="stat-card">
+        <div class="stat-top"><span>QUIZZES</span><i data-lucide="notebook-tabs"></i></div>
+        <strong><%= dashboardStats.quizCount ?? '—' %></strong>
+        <div class="stat-bottom"><span class="stat-line"></span><span>Published library</span></div>
+    </article>
+    <article class="stat-card">
+        <div class="stat-top"><span>COMMUNITY</span><i data-lucide="users-round"></i></div>
+        <strong><%= dashboardStats.userCount ?? '—' %></strong>
+        <div class="stat-bottom">
+            <span class="stat-line sage"></span><span>Member profiles</span>
+        </div>
+    </article>
+    <article class="stat-card">
+        <div class="stat-top"><span>COMPETITIONS</span><i data-lucide="trophy"></i></div>
+        <strong><%= dashboardStats.activeContestCount ?? '—' %></strong>
+        <div class="stat-bottom">
+            <span class="stat-line ochre"></span><span>Active contests</span>
+        </div>
+    </article>
+    <article class="stat-card">
+        <div class="stat-top"><span>REVENUE</span><i data-lucide="chart-no-axes-combined"></i></div>
+        <strong><%= dashboardStats.revenue ?? '—' %></strong>
+        <div class="stat-bottom">
+            <span class="stat-line sage"></span><span>Selected reporting period</span>
+        </div>
+    </article>
+</section>
+<section class="dashboard-grid">
+    <article class="panel chart-panel">
+        <div class="panel-heading">
+            <div>
+                <div class="eyebrow">A QUIET OVERVIEW</div>
+                <h2>Revenue, over time</h2>
+            </div>
+            <span class="select-label">Last 7 days <i data-lucide="chevron-down"></i></span>
+        </div>
+        <div class="chart-total"><strong><%= dashboardStats.periodRevenue ?? '—' %></strong><span>Selected period</span></div>
+        <div class="chart" role="img" aria-label="Revenue chart">
+            <div class="chart-y">
+                <% if (dashboardRevenue.length) { %>
+                <% if (Array.isArray(dashboardRevenue[0].scaleLabels)) { %>
+                <% dashboardRevenue[0].scaleLabels.forEach((label) => { %><span><%= label %></span><% }); %>
+                <% } %>
+                <% } %>
+            </div>
+            <div class="chart-area">
+                <div class="chart-gridlines"><i></i><i></i><i></i><i></i><i></i></div>
+                <% if (dashboardRevenue.length && dashboardRevenue[0].svgPath) { %>
+                <svg viewBox="0 0 700 190" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="chart-fill" d="<%= dashboardRevenue[0].svgAreaPath %>" />
+                    <path class="chart-stroke" d="<%= dashboardRevenue[0].svgPath %>" />
+                </svg>
+                <% } %>
+                <div class="chart-x">
+                    <% dashboardRevenue.forEach((point) => { %><span><%= point.label %></span><% }); %>
+                </div>
+            </div>
+        </div>
+    </article>
+    <article class="panel activity-panel">
+        <div class="panel-heading">
+            <div>
+                <div class="eyebrow">RECENT NOTES</div>
+                <h2>Activity</h2>
+            </div>
+
+            <button class="text-button" type="button">
+                View all <i data-lucide="arrow-up-right"></i>
+            </button>
+        </div>
+        <div class="activity-list">
+            <% dashboardActivity.forEach((activity) => { %>
+            <div class="activity-item">
+                <span class="activity-icon"><i data-lucide="notebook-tabs"></i></span>
+                <div>
+                    <b><%= activity.title %></b>
+                    <p><%= activity.description %></p>
+                    <small><%= activity.occurredAt %></small>
+                </div>
+            </div>
+            <% }); %>
+        </div>
+    </article>
+</section>
+<section class="panel lower-panel">
+    <div class="panel-heading">
+        <div>
+            <div class="eyebrow">IN FOCUS</div>
+            <h2>Across the workspace</h2>
+        </div>
+    </div>
+    <div class="focus-grid">
+        <% dashboardFocus.forEach((item) => { %>
+        <a href="<%= item.href %>"><span><%= item.label %></span><b><%= item.summary %></b><i data-lucide="arrow-up-right"></i></a>
+        <% }); %>
+    </div>
+</section>
+<%- include('../../../partials/admin/admin-end') %>

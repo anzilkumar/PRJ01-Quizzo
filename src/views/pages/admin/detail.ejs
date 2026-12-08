@@ -1,0 +1,34 @@
+<%- include('../../partials/admin/admin-start', { page }) %>
+<div class="sample-note">
+    <i data-lucide="info"></i
+    ><span>Record details will appear when the requested record is loaded.</span>
+</div>
+<section class="detail-layout">
+    <article class="panel detail-card">
+        <div class="detail-symbol"><i data-lucide="<%= page.kind === 'quiz' ? 'notebook-tabs' : page.kind === 'user' ? 'user-round' : 'trophy' %>"></i></div>
+        <div class="eyebrow">OVERVIEW</div>
+        <h2><%= page.title %></h2>
+        <p class="detail-copy"><%= page.intro %></p>
+        <dl class="detail-fields">
+            <% page.fields.forEach(([label,value]) => { %>
+            <div>
+                <dt><%= label %></dt>
+                <dd><%= value %></dd>
+            </div>
+            <% }); %>
+        </dl>
+        <div class="detail-actions">
+            <a class="button button-primary" href="<%= page.kind === 'quiz' ? '/admin/quizzes/' + encodeURIComponent(page.recordId) + '/edit' : page.kind === 'competition' ? '/admin/competitions/' + encodeURIComponent(page.recordId) + '/edit' : '/admin/users' %>"
+                ><i data-lucide="pencil"></i><%= page.kind === 'user' ? 'Back to people' : 'Edit details' %></a
+            ><a class="button button-quiet" href="/admin/<%= page.kind === 'quiz' ? 'quizzes' : page.kind === 'user' ? 'users' : 'competitions' %>">Return to list</a>
+        </div>
+    </article>
+    <aside class="panel note-card">
+        <div class="eyebrow">A NOTE</div>
+        <h3>Record information</h3>
+        <p>
+            Record information is not available until the corresponding feature is connected.
+        </p>
+    </aside>
+</section>
+<%- include('../../partials/admin/admin-end') %>

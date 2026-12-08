@@ -1,0 +1,165 @@
+<%- include('../../../partials/admin/admin-start', { page }) %>
+<div class="users-page">
+    <section class="stat-grid users-stats" aria-label="User statistics">
+        <article class="stat-card">
+            <div class="stat-top">
+                <span>TOTAL USERS</span><i data-lucide="users-round" aria-hidden="true"></i>
+            </div>
+            <strong class="users-stat-value" aria-label="Unavailable">—</strong>
+            <div class="stat-bottom"><span>Growth information unavailable</span></div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top">
+                <span>ACTIVE USERS</span><i data-lucide="user-round-check" aria-hidden="true"></i>
+            </div>
+            <strong class="users-stat-value" aria-label="Unavailable">—</strong>
+            <div class="stat-bottom"><span>Active user percentage unavailable</span></div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top">
+                <span>SUSPENDED USERS</span><i data-lucide="user-round-x" aria-hidden="true"></i>
+            </div>
+            <strong class="users-stat-value" aria-label="Unavailable">—</strong>
+            <div class="stat-bottom"><span>Review information unavailable</span></div>
+        </article>
+    </section>
+
+    <% const userRows = typeof users !== 'undefined' && Array.isArray(users) ? users : []; %>
+    <section class="panel table-panel users-table-panel" aria-label="Registered users">
+        <div class="table-tools users-table-tools">
+            <label class="search-box users-search">
+                <i data-lucide="search" aria-hidden="true"></i>
+                <input
+                    type="search"
+                    placeholder="Search by name or email…"
+                    aria-label="Search users by name or email"
+                />
+            </label>
+            <details class="filter-select users-status-filter" data-users-status-menu>
+                <summary aria-label="Select user status" aria-haspopup="menu" aria-expanded="false">
+                    <span data-users-status-label>All statuses</span>
+                    <i data-lucide="chevron-down" aria-hidden="true"></i>
+                </summary>
+                <div class="users-status-options" role="menu" aria-label="User status options">
+                    <button type="button" role="menuitemradio" aria-checked="true">
+                        All statuses
+                    </button>
+                    <button type="button" role="menuitemradio" aria-checked="false">Active</button>
+                    <button type="button" role="menuitemradio" aria-checked="false">
+                        Inactive
+                    </button>
+                    <button type="button" role="menuitemradio" aria-checked="false">
+                        Suspended
+                    </button>
+                </div>
+            </details>
+        </div>
+
+        <div class="table-wrap users-table-wrap">
+            <table class="users-table">
+                <thead>
+                    <tr>
+                        <th scope="col">NAME &amp; EMAIL</th>
+                        <th scope="col">STATUS</th>
+                        <th scope="col">QUIZZES</th>
+                        <th scope="col">CONTESTS</th>
+                        <th scope="col">CERTIFICATES</th>
+                        <th scope="col"><span class="sr-only">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (userRows.length) { %>
+                    <% userRows.forEach((user) => { %>
+                    <% const userStatus = user.status || 'Unknown'; %>
+                    <% const statusClass = userStatus.toLowerCase() === 'active' ? 'active' : userStatus.toLowerCase() === 'suspended' ? 'suspended' : ''; %>
+                    <tr>
+                        <td>
+                            <div class="user-identity">
+                                <strong><%= user.name || '—' %></strong>
+                                <span><%= user.email || '—' %></span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="status-pill <%= statusClass %>"
+                                ><span></span><%= userStatus %></span
+                            >
+                        </td>
+                        <td><%= typeof user.quizzes !== 'undefined' ? user.quizzes : '—' %></td>
+                        <td><%= typeof user.contests !== 'undefined' ? user.contests : '—' %></td>
+                        <td><%= typeof user.certificates !== 'undefined' ? user.certificates : '—' %></td>
+                        <td>
+                            <button
+                                class="icon-button row-menu"
+                                type="button"
+                                aria-label="Actions for <%= user.name || 'user' %>"
+                            >
+                                <i data-lucide="ellipsis" aria-hidden="true"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <% }); %>
+                    <% } else { %>
+                    <tr>
+                        <td colspan="6">
+                            <div class="users-empty-state">
+                                <span class="users-empty-icon"
+                                    ><i data-lucide="users-round" aria-hidden="true"></i
+                                ></span>
+                                <strong>User data is not connected</strong>
+                                <span>Registered users will appear here when the account service is connected.</span>
+                            </div>
+                        </td>
+                    </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="table-bottom users-table-bottom">
+            <span><%= userRows.length ? 'User list' : 'User data unavailable' %></span>
+            <nav class="pagination users-pagination" aria-label="User list pagination">
+                <button class="page-button" type="button" aria-label="Previous page" disabled>
+                    <i data-lucide="chevron-left" aria-hidden="true"></i>
+                </button>
+                <span class="users-page-indicator" aria-label="Current page unavailable">—</span>
+                <button class="page-button" type="button" aria-label="Next page" disabled>
+                    <i data-lucide="chevron-right" aria-hidden="true"></i>
+                </button>
+            </nav>
+        </div>
+    </section>
+</div>
+<script>
+    (() => {
+        const menu = document.querySelector('[data-users-status-menu]');
+        if (!menu) return;
+
+        const summary = menu.querySelector('summary');
+        const label = menu.querySelector('[data-users-status-label]');
+        const options = [...menu.querySelectorAll('[role="menuitemradio"]')];
+
+        menu.addEventListener('toggle', () => {
+            summary.setAttribute('aria-expanded', String(menu.open));
+        });
+        options.forEach((option) =>
+            option.addEventListener('click', () => {
+                options.forEach((item) =>
+                    item.setAttribute('aria-checked', String(item === option)),
+                );
+                label.textContent = option.textContent.trim();
+                menu.open = false;
+                summary.focus();
+            }),
+        );
+        menu.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && menu.open) {
+                menu.open = false;
+                summary.focus();
+            }
+        });
+        document.addEventListener('click', (event) => {
+            if (menu.open && !menu.contains(event.target)) menu.open = false;
+        });
+    })();
+</script>
+<%- include('../../../partials/admin/admin-end') %>
