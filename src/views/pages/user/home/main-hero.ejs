@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <%- include('../../../partials/shared/head', {
+        pageTitle: 'Home',
+        metaDescription: 'Welcome to Quizzo.',
+        styles: ['/css/pages/home.css']
+    }) %>
+    </head>
+    <body class="quizzo-body">
+        <div class="home-shell">
+            <%- include('../../../partials/shared/header', { currentPath }) %>
+
+            <main class="home-main">
+                <div class="home-welcome">
+                    <h1>Welcome, <%= user.name %></h1>
+                    <form action="/logout" method="POST">
+                        <button class="home-logout-button" type="submit">Log Out</button>
+                    </form>
+                </div>
+            </main>
+
+            <%- include('../../../partials/shared/footer') %>
+        </div>
+
+        <%- include('../../../partials/shared/scripts', { scripts: ['/js/shared/navbar.js'] }) %>
+    </body>
+</html>

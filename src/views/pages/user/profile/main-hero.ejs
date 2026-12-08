@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+    <% const profileData = typeof profile !== 'undefined' && profile ? profile : {}; %>
+    <% const performanceData = profileData.performance || {}; %>
+    <head>
+        <%- include('../../../partials/shared/head', { pageTitle: 'My Profile', metaDescription: 'Your Quizzo profile.', styles: ['/css/pages/home.css', '/css/pages/profile.css'] }) %>
+    </head>
+    <body class="quizzo-body">
+        <div class="home-shell">
+            <%- include('../../../partials/shared/header', { currentPath }) %>
+            <main class="account-page">
+                <aside class="account-sidebar" aria-label="Account settings">
+                    <p class="account-sidebar-label">ACCOUNT SETTINGS</p>
+                    <a class="account-nav-item is-active" href="/profile" aria-current="page"
+                        ><i data-lucide="user-round"></i>Profile</a
+                    >
+                    <span
+                        class="account-nav-item is-unavailable"
+                        aria-disabled="true"
+                        title="Wallet is not available in this preview"
+                        ><i data-lucide="wallet"></i>Wallet</span
+                    >
+                    <span
+                        class="account-nav-item is-unavailable"
+                        aria-disabled="true"
+                        title="History is not available in this preview"
+                        ><i data-lucide="clock-3"></i>History</span
+                    >
+                    <span
+                        class="account-nav-item is-unavailable"
+                        aria-disabled="true"
+                        title="Feedback is not available in this preview"
+                        ><i data-lucide="message-square"></i>Feedback</span
+                    >
+                    <div class="account-sidebar-bottom">
+                        <span
+                            class="account-nav-item account-logout-link is-unavailable"
+                            aria-disabled="true"
+                            title="Logout is outside this frontend preview"
+                            ><i data-lucide="log-out"></i>Logout</span
+                        >
+                    </div>
+                </aside>
+                <div class="account-content">
+                    <section class="account-card profile-summary">
+                        <div class="account-card-heading">
+                            <div>
+                                <h1>My Profile</h1>
+                                <p>Manage your account</p>
+                            </div>
+                            <a
+                                class="icon-action"
+                                href="/profile/edit"
+                                aria-label="Edit profile"
+                                title="Edit profile"
+                                ><i data-lucide="pencil"></i
+                            ></a>
+                        </div>
+                        <div class="profile-details">
+                            <div class="profile-avatar-wrap">
+                                <div
+                                    class="profile-avatar"
+                                    aria-label="Profile picture placeholder"
+                                >
+                                    <i data-lucide="user-round"></i>
+                                </div>
+                                <button
+                                    class="avatar-camera"
+                                    type="button"
+                                    disabled
+                                    aria-label="Edit profile picture"
+                                    title="Image upload is not available"
+                                >
+                                    <i data-lucide="camera"></i>
+                                </button>
+                            </div>
+                            <dl class="profile-fields">
+                                <div>
+                                    <dt>Name</dt>
+                                <dd><%= profileData.name || '—' %></dd>
+                                </div>
+                                <div>
+                                    <dt>Email</dt>
+                                <dd><%= profileData.email || '—' %></dd>
+                                </div>
+                                <div>
+                                    <dt>Password</dt>
+                                    <dd aria-label="Password masked">••••••••</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    </section>
+                    <section class="referral-card" aria-labelledby="referral-title">
+                        <div>
+                            <p class="referral-eyebrow">INVITE FRIENDS</p>
+                            <h2 id="referral-title">Your referral code</h2>
+                            <p class="referral-note">Your account referral code</p>
+                        </div>
+                        <div class="referral-actions">
+                            <code id="referral-code"><%= profileData.referralCode || '—' %></code
+                            ><button class="profile-button-primary" type="button" data-copy-code>
+                                <i data-lucide="copy"></i>Copy Code
+                            </button>
+                        </div>
+                        <span
+                            class="copy-feedback"
+                            role="status"
+                            aria-live="polite"
+                            data-copy-feedback
+                        ></span>
+                    </section>
+                    <section class="performance-section">
+                        <div class="section-heading">
+                            <div>
+                                <h2>Performance</h2>
+                                <p>Based on your completed activity</p>
+                            </div>
+                            <span class="preview-badge">PREVIEW</span>
+                        </div>
+                        <div class="performance-grid">
+                            <article class="performance-card">
+                                <span class="performance-icon"
+                                    ><i data-lucide="list-checks"></i></span
+                                ><span class="performance-label">Quick Quiz Taken</span
+                                ><strong><%= performanceData.quizzes ?? '—' %></strong>
+                            </article>
+                            <article class="performance-card">
+                                <span class="performance-icon"><i data-lucide="trophy"></i></span
+                                ><span class="performance-label">Contest Attempted</span
+                                ><strong><%= performanceData.contests ?? '—' %></strong>
+                            </article>
+                            <article class="performance-card">
+                                <span class="performance-icon"
+                                    ><i data-lucide="badge-check"></i></span
+                                ><span class="performance-label">Certificates Earned</span
+                                ><strong><%= performanceData.certificates ?? '—' %></strong>
+                            </article>
+                        </div>
+                    </section>
+                    <div class="profile-shortcuts">
+                        <a href="/profile/edit"><i data-lucide="user-pen"></i>Edit profile</a
+                        ><a href="/profile/change-password"
+                            ><i data-lucide="key-round"></i>Change password</a
+                        >
+                    </div>
+                </div>
+            </main>
+            <%- include('../../../partials/shared/footer') %>
+        </div>
+        <%- include('../../../partials/shared/scripts', { scripts: ['/js/shared/navbar.js', '/js/pages/profile.js'] }) %>
+    </body>
+</html>

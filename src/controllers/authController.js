@@ -1,0 +1,320 @@
+import bcrypt from "bcrypt";
+import { createHash } from "node:crypto";
+import User from "../models/user.js";
+import { validateSignup } from "../validators/signupValidation.js";
+import { cancelOtp, createEmailVerificationOtp, ensureEmailVerificationOtp, getOtpState, resendOtp, verifyEmailOtp, } from "../services/otp.js";
+import { AUTH_COOKIE_NAME, createAuthToken, getAuthCookieMaxAge, getAuthCookieOptions } from "../utils/authToken.js";
+
+const getEmailOtpFlowCookie = (email) => `quizzo_email_otp_${createHash("sha256").update(typeof email === "string" ? email.trim().toLowerCase() : "").digest("hex").slice(0, 16)}`;
+const otpFlowCookieOptions = () => ({
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    maxAge: 15 * 60 * 1000,
+});
+const getCookie = (req, name) => req.headers.cookie?.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1) || "";
+
+const getLogin = (req, res) => {
+    res.render("pages/user/auth/login");
+};
+
+const getSignup = (req, res) => {
+    res.render("pages/user/auth/signup");
+};
+
+const postLogin = async (req, res) => {
+    const wantsJson = req.get("Accept")?.includes("application/json");
+    const sendLoginError = (status, message, email) => {
+        if (wantsJson) {
+            return res.status(status).json({
+                success: false,
+                message,
+            });
+        }
+        return res.status(status).render("pages/user/auth/login", {
+            error: message,
+            prefillEmail: email,
+        });
+    };
+    const email =
+        typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const password =
+        typeof req.body?.password === "string" ? req.body.password : "";
+
+    if (!email || !password) {
+        return sendLoginError(400, "Email address and password are required.", email);
+    }
+
+    try {
+        const user = await User.findOne({ email }).select("+password");
+
+        if (!user) {
+            return sendLoginError(
+                404,
+                "No account found with this email address. Please create your Quizzo account.",
+                email,
+            );
+        }
+
+        if (!user.password || !(await bcrypt.compare(password, user.password))) {
+            return sendLoginError(401, "Invalid email or password.", email);
+        }
+
+        if (user.status === "pending" && !user.isEmailVerified) {
+            const flowToken = await ensureEmailVerificationOtp(user);
+            res.cookie(getEmailOtpFlowCookie(email), flowToken, otpFlowCookieOptions());
+            if (wantsJson) {
+                return res.json({
+                    success: true,
+                    verificationRequired: true,
+                    redirect: "/verify-email",
+                });
+            }
+            return res.redirect("/verify-email");
+        }
+
+        if (user.status !== "active") {
+            return sendLoginError(403, "This account is not eligible to sign in.", email);
+        }
+
+        res.cookie(AUTH_COOKIE_NAME, createAuthToken(user), {
+            ...getAuthCookieOptions(),
+            maxAge: getAuthCookieMaxAge(),
+        });
+        if (wantsJson) {
+            return res.json({ success: true, redirect: "/home" });
+        }
+        return res.redirect("/home");
+    } catch {
+        return sendLoginError(500, "Unable to sign in right now. Please try again.", email);
+    }
+};
+
+const postSignup = async (req, res) => {
+    try {
+        // 1. Validate submitted data
+        const { valid, values, errors } = validateSignup(req.body);
+
+        if (!valid) {
+            return res.status(400).json({
+                success: false,
+                message: "Please correct the submitted information.",
+                errors,
+            });
+        }
+
+        // 2. Check for an existing account
+        const existingUser = await User.findOne({ email: values.email });
+
+        if (existingUser) {
+            return res.status(409).json({
+                success: false,
+                message: "An account with this email address already exists.",
+            });
+        }
+
+        // 3. Hash the password
+        const hashedPassword = await bcrypt.hash(values.password, 12);
+
+        // 4. Create pending user
+        const user = await User.create({
+            name: values.name,
+            email: values.email,
+            password: hashedPassword,
+            registrationReferralCode: values.referralCode,
+        });
+        // 5. Generate and send verification OTP
+        try {
+            const flowToken = await createEmailVerificationOtp(user);
+            res.cookie(getEmailOtpFlowCookie(values.email), flowToken, otpFlowCookieOptions());
+        } catch (error) {
+            // Remove the pending account if OTP initiation fails.
+            try {
+                await User.deleteOne({
+                    _id: user._id,
+                    status: "pending",
+                    isEmailVerified: false,
+                });
+            } catch {
+                // Preserve the OTP initiation error if pending-user cleanup fails.
+            }
+
+            throw error;
+        }
+
+        // 6. Send response
+        return res.status(201).json({
+            success: true,
+            message: "Verification code sent to your email.",
+        });
+    } catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: "An account with this email address already exists.",
+            });
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to complete signup. Please try again.",
+        });
+    }
+};
+
+const getVerifyEmail = (req, res) => {
+    res.render("pages/user/auth/verify-email");
+};
+
+const getEmailOtpState = async (req, res) => {
+    const startedAt = Date.now();
+    try {
+        const state = await getOtpState(req.query.email, "email-verification", getCookie(req, getEmailOtpFlowCookie(req.query.email)));
+        const serverTime = Date.now();
+        return res.json({ success: true, state: { ...state, serverTime: new Date(serverTime).toISOString(), serverProcessingMs: serverTime - startedAt } });
+    } catch {
+        return res.status(500).json({ success: false, message: "Unable to load verification status." });
+    }
+};
+
+const postResendEmailOtp = async (req, res) => {
+    const startedAt = Date.now();
+    try {
+        const email = req.body?.email;
+        const result = await resendOtp(email, "email-verification", getCookie(req, getEmailOtpFlowCookie(email)));
+        if (result.success && result.flowToken) res.cookie(getEmailOtpFlowCookie(email), result.flowToken, otpFlowCookieOptions());
+        const { flowToken, ...response } = result;
+        const serverTime = Date.now();
+        return res.status(result.success ? 200 : result.status).json({ ...response, serverTime: new Date(serverTime).toISOString(), serverProcessingMs: serverTime - startedAt });
+    } catch {
+        return res.status(503).json({ success: false, message: "Unable to send a new verification code. Your current code remains valid." });
+    }
+};
+
+const postCancelEmailOtp = async (req, res) => {
+    try {
+        const email = req.body?.email;
+        await cancelOtp(email, "email-verification", getCookie(req, getEmailOtpFlowCookie(email)));
+        res.clearCookie(getEmailOtpFlowCookie(email), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/" });
+        return res.json({ success: true });
+    } catch {
+        return res.status(500).json({ success: false });
+    }
+};
+
+const postVerifyEmail = async (req, res) => {
+    try {
+        const { email, otp } = req.body;
+
+        const result = await verifyEmailOtp(email, otp);
+
+        if (!result.success) {
+            return res.status(400).json({
+                success: false,
+                message: result.message,
+            });
+        }
+
+        const normalizedEmail =
+            typeof email === "string" ? email.trim().toLowerCase() : "";
+        const user = await User.findOne({
+            email: normalizedEmail,
+            status: "active",
+            isEmailVerified: true,
+        });
+
+        if (!user) {
+            return res.status(500).json({
+                success: false,
+                message: "Unable to verify your email. Please try again.",
+            });
+        }
+
+        res.cookie(AUTH_COOKIE_NAME, createAuthToken(user), {
+            ...getAuthCookieOptions(),
+            maxAge: getAuthCookieMaxAge(),
+        });
+        res.clearCookie(getEmailOtpFlowCookie(normalizedEmail), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/" });
+
+        return res.status(200).json({
+            success: true,
+            message: result.message,
+        });
+    } catch (error) {
+        console.error("Email verification error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to verify your email. Please try again.",
+        });
+    }
+};
+
+const getHome = (req, res) => {
+    res.render("pages/user/home/main-hero", {
+        currentPath: req.path,
+        user: req.user,
+    });
+};
+
+const getContest = (req, res) => {
+    res.render("pages/user/contest/main-hero", {
+        currentPath: req.path,
+    });
+};
+
+const getQuiz = (req, res) => {
+    res.render("pages/user/quiz/main-hero", {
+        currentPath: req.path,
+    });
+};
+
+const getProfile = (req, res) => {
+    res.render("pages/user/profile/main-hero", {
+        currentPath: "/profile",
+        profile: {
+            name: null,
+            email: null,
+            referralCode: null,
+            performance: { quizzes: null, contests: null, certificates: null },
+        },
+    });
+};
+
+const getEditProfile = (req, res) => {
+    res.render("pages/user/profile/edit-profile", {
+        currentPath: "/profile/edit",
+        profile: { name: null, email: null },
+    });
+};
+
+const getProfileChangePassword = (req, res) => {
+    res.render("pages/user/profile/change-password", {
+        currentPath: "/profile/change-password",
+    });
+};
+
+const logout = (req, res) => {
+    res.clearCookie(AUTH_COOKIE_NAME, getAuthCookieOptions());
+    return res.redirect("/");
+};
+
+export default {
+    getLogin,
+    getSignup,
+    postSignup,
+    postLogin,
+    postVerifyEmail,
+    getVerifyEmail,
+    getEmailOtpState,
+    postResendEmailOtp,
+    postCancelEmailOtp,
+    getHome,
+    getContest,
+    getQuiz,
+    getProfile,
+    getEditProfile,
+    getProfileChangePassword,
+    logout,
+};

@@ -1,0 +1,148 @@
+<%- include('../../../partials/admin/admin-start', { page }) %>
+<% const currentAdmin = typeof adminProfile !== 'undefined' && adminProfile ? adminProfile : {}; %>
+<main class="admin-profile-page" aria-label="Admin profile">
+    <form class="admin-profile-card" data-admin-profile-form novalidate>
+        <div class="admin-profile-identity">
+            <div class="admin-profile-avatar"><%= currentAdmin.initials || '—' %></div>
+            <button
+                type="button"
+                class="admin-avatar-edit"
+                aria-label="Edit profile picture"
+                title="Image upload is not available"
+            >
+                <i data-lucide="pencil"></i>
+            </button>
+            <div>
+                <span class="admin-profile-eyebrow">ACCOUNT DETAILS</span>
+                <h2>Profile</h2>
+                <p>Manage your admin account details.</p>
+            </div>
+        </div>
+        <div class="admin-profile-fields">
+            <label class="admin-profile-field"
+                ><span>Full Name</span
+                ><input
+                    name="name"
+                    value="<%= currentAdmin.name || '' %>"
+                    autocomplete="name"
+                    required
+                    minlength="3"
+                    maxlength="50"
+                    aria-describedby="admin-name-error" /><small
+                    id="admin-name-error"
+                    class="admin-profile-error"
+                    data-error-for="name"
+                    role="alert"
+                    hidden
+                ></small
+            ></label>
+            <label class="admin-profile-field"
+                ><span>Email Address</span
+                ><input
+                    name="email"
+                    type="email"
+                    value="<%= currentAdmin.email || '' %>"
+                    autocomplete="email"
+                    required
+                    aria-describedby="admin-email-error" /><small
+                    id="admin-email-error"
+                    class="admin-profile-error"
+                    data-error-for="email"
+                    role="alert"
+                    hidden
+                ></small
+            ></label>
+        </div>
+        <div class="admin-profile-save-row">
+            <p><i data-lucide="info"></i>Account details are not connected yet.</p>
+            <button class="button button-primary" type="submit">Save Changes</button>
+        </div>
+        <p class="admin-profile-message" role="status" aria-live="polite" data-form-message></p>
+    </form>
+    <form class="admin-profile-card admin-password-card" data-admin-password-form novalidate>
+        <div class="admin-password-heading">
+            <span class="admin-profile-eyebrow">ACCOUNT SECURITY</span>
+            <h2>Change Password</h2>
+            <p>Choose a new password for your account.</p>
+        </div>
+        <div class="admin-profile-fields">
+            <label class="admin-profile-field"
+                ><span class="field-label-row"
+                    >Current Password
+                    <a href="/admin/forgot-password">Forgot current password?</a></span
+                ><span class="admin-password-wrap"
+                    ><input
+                        name="currentPassword"
+                        type="password"
+                        autocomplete="current-password"
+                        required
+                        aria-describedby="admin-current-error" /><button
+                        type="button"
+                        data-admin-password-toggle
+                        aria-label="Show current password"
+                    >
+                        <i data-lucide="eye"></i></button></span
+                ><small
+                    id="admin-current-error"
+                    class="admin-profile-error"
+                    data-error-for="currentPassword"
+                    role="alert"
+                    hidden
+                ></small
+            ></label>
+            <label class="admin-profile-field"
+                ><span>New Password</span
+                ><span class="admin-password-wrap"
+                    ><input
+                        name="newPassword"
+                        type="password"
+                        autocomplete="new-password"
+                        required
+                        minlength="8"
+                        aria-describedby="admin-new-error" /><button
+                        type="button"
+                        data-admin-password-toggle
+                        aria-label="Show new password"
+                    >
+                        <i data-lucide="eye"></i></button></span
+                ><small class="admin-profile-hint">Use at least 8 characters.</small
+                ><small
+                    id="admin-new-error"
+                    class="admin-profile-error"
+                    data-error-for="newPassword"
+                    role="alert"
+                    hidden
+                ></small
+            ></label>
+            <label class="admin-profile-field"
+                ><span>Confirm New Password</span
+                ><span class="admin-password-wrap"
+                    ><input
+                        name="confirmPassword"
+                        type="password"
+                        autocomplete="new-password"
+                        required
+                        aria-describedby="admin-confirm-error" /><button
+                        type="button"
+                        data-admin-password-toggle
+                        aria-label="Show confirm password"
+                    >
+                        <i data-lucide="eye"></i></button></span
+                ><small
+                    id="admin-confirm-error"
+                    class="admin-profile-error"
+                    data-error-for="confirmPassword"
+                    role="alert"
+                    hidden
+                ></small
+            ></label>
+        </div>
+        <div class="admin-profile-save-row">
+            <p><i data-lucide="lock-keyhole"></i>Password changes will be connected to the account service.</p>
+            <button class="button button-primary" type="submit">Update Password</button>
+        </div>
+        <p class="admin-profile-message" role="status" aria-live="polite" data-form-message></p>
+    </form>
+</main>
+<script src="/js/admin/profile.js"></script>
+<%- include('../../../partials/admin/admin-end') %>
