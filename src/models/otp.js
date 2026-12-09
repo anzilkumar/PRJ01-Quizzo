@@ -12,7 +12,13 @@ const otpSchema = new mongoose.Schema(
         userId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
-            required: true,
+            required: function () { return this.purpose !== "admin-forgot-password"; },
+        },
+
+        adminId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Admin",
+            required: function () { return this.purpose === "admin-forgot-password"; },
         },
 
         otpHash: {
@@ -29,7 +35,7 @@ const otpSchema = new mongoose.Schema(
         purpose: {
             type: String,
             required: true,
-            enum: ["email-verification", "forgot-password", "update-password"],
+            enum: ["email-verification", "forgot-password", "update-password", "admin-forgot-password"],
         },
 
         expiresAt: {
@@ -88,6 +94,15 @@ const otpSchema = new mongoose.Schema(
     },
     { timestamps: true },
 );
+
+otpSchema.pre("validate", function () {
+    if (this.purpose === "admin-forgot-password" && this.userId) {
+        this.invalidate("userId", "Admin recovery records cannot reference a user.");
+    }
+    if (this.purpose !== "admin-forgot-password" && this.adminId) {
+        this.invalidate("adminId", "User OTP records cannot reference an admin.");
+    }
+});
 
 otpSchema.index({ cleanupAt: 1 }, { expireAfterSeconds: 0 });
 otpSchema.index(

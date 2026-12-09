@@ -27,7 +27,7 @@ export const getAuthenticatedUser = async (req, res) => {
         return null;
     }
 
-    if (typeof payload?.sub !== "string") {
+    if (typeof payload?.sub !== "string" || payload.role === "admin") {
         res.clearCookie(AUTH_COOKIE_NAME, getAuthCookieOptions());
         return null;
     }

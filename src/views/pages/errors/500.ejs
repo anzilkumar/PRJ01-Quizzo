@@ -21,7 +21,7 @@
 </head><body class="admin-body"><main class="error-screen" aria-labelledby="error-title"><section class="error-card">
     <span class="error-icon" aria-hidden="true"><i class="icon icon-triangle-alert"></i></span>
     <p class="error-code"><%= statusCode %></p><h1 id="error-title">Something Went Wrong</h1>
-    <p class="error-message"><%= message %></p><a class="error-action" href="/admin/overview"><i class="icon icon-arrow-left" aria-hidden="true"></i>Admin overview</a>
+    <p class="error-message"><%= message %></p><a class="error-action" href="<%= goBackUrl %>"><i class="icon icon-arrow-left" aria-hidden="true"></i>Back</a>
 </section></main></body></html>
 <% } else { %>
 <!DOCTYPE html>
