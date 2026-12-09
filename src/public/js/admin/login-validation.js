@@ -1,8 +1,4 @@
-import {
-    normalizeEmail,
-    validateEmail,
-    validateSigninPassword,
-} from "../utils/validators.js";
+import { normalizeEmail, validateEmail, validateSigninPassword, } from "../utils/validators.js";
 import { bindFieldValidation, bindEnterNavigation } from "../utils/formValidation.js";
 
 const form = document.querySelector("[data-login-form]");
@@ -57,7 +53,7 @@ if (form) {
         button.setAttribute("aria-busy", "true");
         clearLoginError();
         try {
-            const response = await fetch("/admin/login", {
+            const response = await fetch("/admin", {
                 method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
                 credentials: "same-origin",
                 body: JSON.stringify({

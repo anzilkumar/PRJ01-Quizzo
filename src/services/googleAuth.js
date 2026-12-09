@@ -2,6 +2,7 @@ import { OAuth2Client } from "google-auth-library";
 
 import AuthProvider from "../models/authProvider.js";
 import User from "../models/user.js";
+import { ensurePersonalReferralCode } from "./referralCode.js";
 
 export const GOOGLE_STATE_COOKIE = "quizzo_google_state";
 export const GOOGLE_STATE_MAX_AGE_MS = 10 * 60 * 1000;
@@ -96,6 +97,8 @@ export const resolveGoogleUser = async (identity, flow) => {
             isEmailVerified: true,
             emailVerifiedAt: new Date(),
         });
+
+        await ensurePersonalReferralCode(user._id);
 
         await AuthProvider.create({
             userId: user._id,

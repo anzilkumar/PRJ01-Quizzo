@@ -22,6 +22,7 @@ router.get("/contest", requireUser, authController.getContest);
 router.get("/quiz", requireUser, authController.getQuiz);
 router.get("/profile", requireUser, authController.getProfile);
 router.get("/profile/edit", requireUser, authController.getEditProfile);
+router.post("/profile/edit", requireUser, authController.postEditProfile);
 router.get("/profile/change-password", requireUser, authController.getProfileChangePassword);
 router.post("/logout", authController.logout);
 

@@ -21,11 +21,15 @@
                         <span class="form-card-icon"><i data-lucide="contact-round"></i></span>
                         <div>
                             <h2>Basic Information</h2>
-                            <p>Profile photo upload will be connected with profile management.</p>
+                            <p>Update the name shown on your account.</p>
                         </div>
                     </div>
                     <div class="edit-avatar">
-                        <div class="profile-avatar"><i data-lucide="user-round"></i></div>
+                        <div class="profile-avatar">
+                            <% if (profileData.profilePicture) { %>
+                            <img class="profile-avatar-image" src="<%= profileData.profilePicture %>" alt="Profile picture" />
+                            <% } else { %><i data-lucide="user-round"></i><% } %>
+                        </div>
                         <button
                             type="button"
                             class="avatar-edit-button"
@@ -61,14 +65,11 @@
                                 type="email"
                                 value="<%= profileData.email || '' %>"
                                 autocomplete="email"
-                                required
-                                aria-describedby="profile-email-error" /><small
-                                class="field-error"
-                                id="profile-email-error"
-                                data-error-for="email"
-                                role="alert"
-                                hidden
-                            ></small
+                                readonly
+                                aria-describedby="profile-email-hint" /><small
+                                class="field-hint"
+                                id="profile-email-hint"
+                            >Verified email addresses cannot be changed here.</small
                         ></label>
                         <div class="profile-field">
                             <span>Password</span>
