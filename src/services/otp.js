@@ -7,6 +7,7 @@ import Otp from "../models/otp.js";
 
 import generateOtp from "../utils/otpGenerator.js";
 import sendOtpEmail from "../utils/emailSender.js";
+import { createReferralCodeCandidate } from "./referralCode.js";
 
 const OTP_EXPIRY_MINUTES = 5;
 const OTP_RESEND_COOLDOWN_MS = 45 * 1000;
@@ -526,12 +527,12 @@ const verifyEmailOtp = async (email, submittedOtp) => {
         };
     }
 
-    // Account activation will be implemented here
-    // using a MongoDB transaction.
     const session = await Otp.startSession();
 
     try {
-        await session.withTransaction(async () => {
+        for (let allocationAttempt = 0; allocationAttempt < 8; allocationAttempt += 1) {
+          try {
+          await session.withTransaction(async () => {
             // Consume the OTP only if it is still unused.
             const otpUpdate = await Otp.updateOne(
                 {
@@ -550,7 +551,25 @@ const verifyEmailOtp = async (email, submittedOtp) => {
                 throw new Error("OTP_VERIFICATION_FAILED");
             }
 
-            // Activate the associated pending user.
+            const pendingUser = await User.findOne({
+                _id: otpRecord.userId,
+                email: normalizedEmail,
+                status: "pending",
+                isEmailVerified: false,
+            }).select("referralCode").session(session);
+            if (!pendingUser) throw new Error("USER_ACTIVATION_FAILED");
+
+            let referralCode = pendingUser.referralCode;
+            if (!referralCode) {
+                for (let codeAttempt = 0; codeAttempt < 20; codeAttempt += 1) {
+                    const candidate = createReferralCodeCandidate();
+                    const collision = await User.exists({ referralCode: candidate }).session(session);
+                    if (!collision) { referralCode = candidate; break; }
+                }
+                if (!referralCode) throw new Error("REFERRAL_CODE_ALLOCATION_FAILED");
+            }
+
+            // Activate the account and persist its personal code together.
             const userUpdate = await User.updateOne(
                 {
                     _id: otpRecord.userId,
@@ -563,6 +582,7 @@ const verifyEmailOtp = async (email, submittedOtp) => {
                         status: "active",
                         isEmailVerified: true,
                         emailVerifiedAt: new Date(),
+                        referralCode,
                     },
                 },
                 { session },
@@ -571,7 +591,13 @@ const verifyEmailOtp = async (email, submittedOtp) => {
             if (userUpdate.modifiedCount !== 1) {
                 throw new Error("USER_ACTIVATION_FAILED");
             }
-        });
+          });
+          break;
+          } catch (error) {
+              if (error.code === 11000 && allocationAttempt < 7) continue;
+              throw error;
+          }
+        }
 
         return {
             success: true,

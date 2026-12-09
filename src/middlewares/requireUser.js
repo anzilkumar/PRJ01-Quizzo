@@ -37,7 +37,7 @@ export const getAuthenticatedUser = async (req, res) => {
         status: "active",
         isEmailVerified: true,
     })
-        .select("name")
+        .select("name email profilePicture referralCode walletBalance performance")
         .lean();
 
     if (!user) {

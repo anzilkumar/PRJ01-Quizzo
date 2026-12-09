@@ -4,6 +4,7 @@ import User from "../models/user.js";
 import { validateSignup } from "../validators/signupValidation.js";
 import { cancelOtp, createEmailVerificationOtp, ensureEmailVerificationOtp, getOtpState, resendOtp, verifyEmailOtp, } from "../services/otp.js";
 import { AUTH_COOKIE_NAME, createAuthToken, getAuthCookieMaxAge, getAuthCookieOptions } from "../utils/authToken.js";
+import { ensurePersonalReferralCode } from "../services/referralCode.js";
 
 const getEmailOtpFlowCookie = (email) => `quizzo_email_otp_${createHash("sha256").update(typeof email === "string" ? email.trim().toLowerCase() : "").digest("hex").slice(0, 16)}`;
 const otpFlowCookieOptions = () => ({
@@ -270,14 +271,18 @@ const getQuiz = (req, res) => {
     });
 };
 
-const getProfile = (req, res) => {
+const getProfile = async (req, res) => {
+    const referralCode = req.user.referralCode || await ensurePersonalReferralCode(req.user._id);
     res.render("pages/user/profile/main-hero", {
         currentPath: "/profile",
         profile: {
-            name: null,
-            email: null,
-            referralCode: null,
-            performance: { quizzes: null, contests: null, certificates: null },
+            ...req.user,
+            referralCode,
+            performance: {
+                quizzes: req.user.performance?.quickQuizzesTaken ?? 0,
+                contests: req.user.performance?.contestsAttempted ?? 0,
+                certificates: req.user.performance?.certificatesEarned ?? 0,
+            },
         },
     });
 };
@@ -285,8 +290,33 @@ const getProfile = (req, res) => {
 const getEditProfile = (req, res) => {
     res.render("pages/user/profile/edit-profile", {
         currentPath: "/profile/edit",
-        profile: { name: null, email: null },
+        profile: req.user,
     });
+};
+
+const postEditProfile = async (req, res) => {
+    const name = typeof req.body?.name === "string"
+        ? req.body.name.trim().replace(/ +/g, " ")
+        : "";
+    if (!/^[A-Za-z]{3,50}(?: [A-Za-z]+)*$/.test(name)) {
+        return res.status(400).json({
+            success: false,
+            message: "Please enter a name using 3–50 English letters, with single spaces between words.",
+            errors: { name: "Enter a valid name between 3 and 50 characters." },
+        });
+    }
+
+    try {
+        const user = await User.findOneAndUpdate(
+            { _id: req.user._id, status: "active", isEmailVerified: true },
+            { $set: { name } },
+            { new: true, runValidators: true, select: "name email profilePicture referralCode walletBalance performance" },
+        ).lean();
+        if (!user) return res.status(404).json({ success: false, message: "Your account could not be found." });
+        return res.json({ success: true, message: "Profile updated successfully.", user });
+    } catch {
+        return res.status(500).json({ success: false, message: "Unable to update your profile right now." });
+    }
 };
 
 const getProfileChangePassword = (req, res) => {
@@ -315,6 +345,7 @@ export default {
     getQuiz,
     getProfile,
     getEditProfile,
+    postEditProfile,
     getProfileChangePassword,
     logout,
 };

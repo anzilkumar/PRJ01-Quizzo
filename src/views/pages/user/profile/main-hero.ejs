@@ -62,7 +62,9 @@
                                     class="profile-avatar"
                                     aria-label="Profile picture placeholder"
                                 >
-                                    <i data-lucide="user-round"></i>
+                                    <% if (profileData.profilePicture) { %>
+                                    <img class="profile-avatar-image" src="<%= profileData.profilePicture %>" alt="Profile picture" />
+                                    <% } else { %><i data-lucide="user-round"></i><% } %>
                                 </div>
                                 <button
                                     class="avatar-camera"
