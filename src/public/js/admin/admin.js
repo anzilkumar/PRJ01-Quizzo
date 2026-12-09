@@ -1,3 +1,9 @@
+window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    document.documentElement.style.visibility = "hidden";
+    window.location.reload();
+});
+
 document.addEventListener("DOMContentLoaded", () => {
     if (window.lucide) lucide.createIcons();
     const sidebar = document.querySelector("#admin-sidebar");
@@ -66,6 +72,12 @@ document.addEventListener("DOMContentLoaded", () => {
         window.setInterval(updateClock, 1000);
     }
     const profile = document.querySelector("[data-profile-menu]");
+    document.querySelector("[data-admin-logout]")?.addEventListener("click", async () => {
+        try {
+            const response = await fetch("/admin/logout", { method: "POST", headers: { Accept: "application/json" } });
+            if (response.ok) window.location.assign("/admin");
+        } catch { window.location.assign("/admin"); }
+    });
     const profileToggle = document.querySelector("[data-menu-toggle]");
     if (profile && profileToggle) {
         const setProfileOpen = (open, restoreFocus = false) => {

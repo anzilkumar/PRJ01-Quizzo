@@ -59,6 +59,10 @@
                         Your thoughtful work, all in one place.
                     </p>
                     <form class="admin-login-form" data-login-form novalidate>
+                        <div class="admin-login-message" role="alert" aria-live="polite" data-login-message hidden>
+                            <i data-lucide="alert-circle" aria-hidden="true"></i>
+                            <span data-login-error-text></span>
+                        </div>
                         <label class="field"
                             ><span>Email address</span>
                             <div class="input-wrap">
@@ -66,6 +70,7 @@
                                     ><i data-lucide="mail"></i></span
                                 ><input
                                     id="admin-email"
+                                    name="email"
                                     type="email"
                                     autocomplete="username"
                                     placeholder="admin@quizzo.com"
@@ -86,6 +91,7 @@
                                     ><i data-lucide="lock-keyhole"></i></span
                                 ><input
                                     id="admin-password"
+                                    name="password"
                                     type="password"
                                     autocomplete="current-password"
                                     placeholder="Enter your password"

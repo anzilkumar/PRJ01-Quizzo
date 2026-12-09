@@ -104,7 +104,7 @@
                             aria-haspopup="true"
                             aria-controls="admin-profile-menu"
                         >
-                            <span class="profile-copy"><b>Admin</b><small>Workspace</small></span
+                            <span class="profile-copy"><b><%= typeof authenticatedAdminName !== 'undefined' && authenticatedAdminName ? authenticatedAdminName : 'Admin' %></b><small>Workspace</small></span
                             ><span class="avatar" aria-hidden="true">A</span
                             ><i
                                 class="profile-arrow"
@@ -119,8 +119,7 @@
                             ><button
                                 class="profile-menu-item profile-menu-item--logout"
                                 type="button"
-                                disabled
-                                title="Logout is outside this frontend task"
+                                data-admin-logout
                             >
                                 <i data-lucide="log-out" aria-hidden="true"></i><span>Logout</span>
                             </button>
@@ -142,8 +141,3 @@
                             ><i data-lucide="plus"></i><%= page.actionLabel %></a
                         ><% } %>
                     </div>
-                </div>
-            </main>
-        </div>
-    </body>
-</html>

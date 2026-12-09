@@ -28,6 +28,15 @@ const getSafePreviousPath = (req) => {
     }
 };
 
+const getSafePreviousAdminPath = (req) => {
+    const path = getSafePreviousPath(req);
+    if (!path) return null;
+    const pathname = path.split("?")[0];
+    return pathname === "/admin" || pathname.startsWith("/admin/")
+        ? path
+        : null;
+};
+
 const errorHandler = async (err, req, res, next) => {
     if (res.headersSent) {
         return next(err);
@@ -35,6 +44,18 @@ const errorHandler = async (err, req, res, next) => {
 
     const statusCode = err.status || err.statusCode || 500;
     const isProduction = process.env.NODE_ENV === "production";
+
+    const requestPath = (req.originalUrl || req.path || "").split("?")[0];
+    const isAdminLoginApi = req.method === "POST" && requestPath === "/admin";
+    if (isAdminLoginApi) {
+        const message = statusCode === 400
+            ? "Invalid sign-in request. Please check the form and try again."
+            : statusCode === 404
+              ? "Invalid email or password."
+              : "Unable to sign in right now. Please try again.";
+        console.error("Admin login request failed:", { statusCode });
+        return res.status(statusCode).json({ success: false, message });
+    }
 
     const message =
         statusCode === 404
@@ -60,6 +81,8 @@ const errorHandler = async (err, req, res, next) => {
             goBackUrl = getSafePreviousPath(req) || "/";
         }
         res.set("Cache-Control", "no-store");
+    } else {
+        goBackUrl = getSafePreviousAdminPath(req) || "/admin/overview";
     }
 
     console.error("Application error:", { statusCode });

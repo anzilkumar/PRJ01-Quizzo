@@ -1,13 +1,24 @@
 import { Router } from "express";
 
 import adminController from "../controllers/adminController.js";
+import requireAdmin, { redirectAuthenticatedAdmin } from "../middlewares/requireAdmin.js";
 
 const router = Router();
 
-router.get("/", adminController.login);
+router.get("/", redirectAuthenticatedAdmin, adminController.login);
+router.post("/", adminController.postLogin);
+router.post("/login", adminController.postLogin);
 router.get("/forgot-password", adminController.forgotPassword);
+router.post("/forgot-password", adminController.postForgotPassword);
 router.get("/verify-code", adminController.verifyCode);
-router.get("/change-password", adminController.changePassword);
+router.get("/verify-code/status", adminController.getVerifyCodeState);
+router.post("/verify-code", adminController.postVerifyCode);
+router.post("/verify-code/resend", adminController.postResendCode);
+router.get("/change-password", adminController.requireResetAuthorization, adminController.changePassword);
+router.post("/change-password", adminController.postResetPassword);
+router.use(requireAdmin);
+router.post("/logout", adminController.logout);
+router.post("/profile/password", adminController.postProfilePassword);
 router.get("/overview", adminController.dashboard);
 router.get("/dashboard", adminController.dashboard);
 router.get("/profile", adminController.profile);
