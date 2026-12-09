@@ -1,28 +1,43 @@
 import { normalizeEmail, validateEmail } from "../utils/validators.js";
 import { bindFieldValidation } from "../utils/formValidation.js";
 
-// TODO [ADMIN-RECOVERY-UI-01]: CONNECT ADMIN RECOVERY REQUEST TO THE SERVER
-// Priority: HIGH
-// Depends on: ADMIN-PASSWORD-01 and authorized admin recovery policy
-// Implementation steps: POST the normalized address; display a generic safe result; preserve field errors;
-// do not store recovery proof or navigate to the next stage based only on client validation.
-// Responsibility: this script validates/display input; admin recovery route/service issue OTP and state.
-// Expected outcome: an admin recovery request advances only after server acceptance.
-// Completion criteria: valid, malformed, rate-limited, and unknown-address requests are safely handled.
-// Concepts: account enumeration, client/server boundary, rate limiting.
 const email = document.getElementById("admin-recovery-email");
 const form = document.getElementById("admin-forgot-form");
+const transferKey = "quizzo-admin-recovery-email";
+
+if (email) {
+    try {
+        const carriedEmail = sessionStorage.getItem(transferKey);
+        sessionStorage.removeItem(transferKey);
+        if (carriedEmail) email.value = carriedEmail;
+    } catch {}
+}
 
 if (email && form) {
     const validateEmailField = bindFieldValidation(email, validateEmail, {
         normalize: normalizeEmail,
     });
 
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (!validateEmailField()) return;
-
-        // Validating the email format does not send an administrative recovery code.
-        // The server-verified recovery flow is documented in the admin-auth TODO.
+        const button = form.querySelector('[type="submit"]');
+        const buttonText = button && Array.from(button.childNodes).find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+        const originalButtonText = buttonText?.textContent;
+        button.disabled = true;
+        if (buttonText) buttonText.textContent = "Sending...";
+        try {
+            const normalizedEmail = normalizeEmail(email.value);
+            const response = await fetch("/admin/forgot-password", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ email: normalizedEmail }) });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.message || "Unable to send a recovery code.");
+            try { sessionStorage.setItem(transferKey, normalizedEmail); } catch {}
+            window.location.assign(result.redirect);
+        } catch (error) {
+            const target = document.getElementById("admin-recovery-email-error");
+            target.textContent = error.message; target.hidden = false;
+            if (buttonText) buttonText.textContent = originalButtonText;
+            button.disabled = false;
+        }
     });
 }

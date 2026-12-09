@@ -1483,6 +1483,32 @@ tbody tr:hover {
     color: var(--a-ink);
 }
 
+.admin-dark .button-primary,
+.admin-dark .range-tab.active,
+.admin-dark .admin-login-form .login-submit {
+    background: #7c1f31;
+    color: #fff;
+}
+
+.admin-dark .button-primary:hover,
+.admin-dark .range-tab.active:hover,
+.admin-dark .admin-login-form .login-submit:hover {
+    background: #8f2b3f;
+}
+
+.admin-dark .button-primary:active,
+.admin-dark .range-tab.active:active,
+.admin-dark .admin-login-form .login-submit:active {
+    background: #681929;
+}
+
+.admin-dark .button-primary:disabled,
+.admin-dark .admin-login-form .login-submit:disabled {
+    background: #7c1f31;
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 .admin-dark .admin-sidebar,
 .admin-dark .admin-topbar,
 .admin-dark .login-side {
@@ -2125,6 +2151,15 @@ tbody tr:hover {
 
 .profile-menu-item--logout {
     color: var(--a-burgundy);
+    cursor: pointer;
+    transition:
+        background-color 0.18s ease,
+        color 0.18s ease;
+}
+
+.profile-menu-item--logout:not(:disabled):hover {
+    background: var(--a-burgundy-soft);
+    color: var(--a-burgundy);
 }
 
 .profile-menu-item:disabled {
@@ -2144,6 +2179,33 @@ tbody tr:hover {
 
 .admin-login-form {
     gap: 16px !important;
+}
+
+.admin-login-message {
+    display: flex;
+    width: 100%;
+    margin: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    border: 1px solid color-mix(in srgb, var(--a-burgundy) 28%, transparent);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--a-burgundy) 8%, var(--a-surface));
+    padding: 10px 12px;
+    color: var(--a-burgundy);
+    font: 400 12px/1.45 var(--a-sans);
+    text-align: center;
+}
+
+.admin-login-message[hidden] {
+    display: none;
+}
+
+.admin-login-message svg {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 auto;
+    margin-top: 1px;
 }
 
 .admin-login-form .field {
@@ -2279,7 +2341,8 @@ tbody tr:hover {
 }
 
 .admin-login-form .field > .admin-field-error {
-    margin-top: -1px;
+    display: block;
+    margin: 0;
     color: #a73542;
     font-size: 10px;
     line-height: 1.45;
@@ -2371,6 +2434,28 @@ tbody tr:hover {
 .app-switch:hover .app-switch-icon {
     opacity: 0.82;
     transform: translate(2px, -2px);
+}
+
+.admin-dark .login-side .app-switch {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: #2a3235;
+}
+
+.admin-dark .login-side .app-switch:hover {
+    border-color: rgba(255, 255, 255, 0.2);
+    background: #303938;
+}
+
+.admin-dark .login-side .app-switch strong {
+    color: #f1f1f1;
+}
+
+.admin-dark .login-side .app-switch-description {
+    color: #b1bcb6;
+}
+
+.admin-dark .login-side .app-switch-icon {
+    color: #e58a9b;
 }
 
 @media (max-width: 760px) {

@@ -13,7 +13,7 @@ function setError(form, name, message) {
 function attachValidatedForm(selector, validate) {
     const form = document.querySelector(selector);
     if (!form) return;
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (!validate(form)) {
             form.querySelector('[aria-invalid="true"]')?.focus();
@@ -21,6 +21,21 @@ function attachValidatedForm(selector, validate) {
         }
         const status = form.querySelector("[data-form-message]");
         if (status) status.textContent = "";
+        if (form.matches("[data-admin-password-form]")) {
+            const button = form.querySelector('[type="submit"]');
+            button.disabled = true;
+            try {
+                const response = await fetch("/admin/profile/password", {
+                    method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+                    body: JSON.stringify(Object.fromEntries(new FormData(form))),
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message || "Unable to update password.");
+                if (status) status.textContent = result.message;
+                window.location.assign(result.redirect);
+            } catch (error) { if (status) status.textContent = error.message; }
+            finally { button.disabled = false; }
+        }
     });
 }
 attachValidatedForm("[data-admin-profile-form]", (form) => {

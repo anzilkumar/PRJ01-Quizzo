@@ -55,7 +55,7 @@ if (form && newPassword && confirmPassword) {
         validateConfirmation();
     });
 
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
         event.preventDefault();
         confirmationTouched = true;
         const passwordValid = validateNewPassword();
@@ -69,6 +69,17 @@ if (form && newPassword && confirmPassword) {
             return;
         }
 
-        // Client-side validation is not confirmation that the password changed on the server.
+        const button = form.querySelector('[type="submit"]');
+        button.disabled = true;
+        try {
+            const response = await fetch("/admin/change-password", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ newPassword: newPassword.value, confirmPassword: confirmPassword.value }) });
+            const result = await response.json();
+            if (!response.ok || !result.success) throw new Error(result.message || "Unable to update password.");
+            document.getElementById("admin-password-success")?.showModal();
+        } catch (error) {
+            const target = document.getElementById("admin-new-password-error");
+            target.textContent = error.message;
+            target.hidden = false;
+        } finally { button.disabled = false; }
     });
 }

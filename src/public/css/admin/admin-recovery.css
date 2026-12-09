@@ -343,6 +343,11 @@
 }
 
 .resend-label {
+    appearance: none;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    font: inherit;
     color: var(--a-burgundy);
     font-weight: 600;
     cursor: pointer;
@@ -351,6 +356,11 @@
 
 .resend-label:hover {
     color: #681929;
+}
+
+.resend-label:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
 }
 
 .resend-label:focus-visible {
@@ -455,6 +465,174 @@
     .recovery-input-wrap input,
     .recovery-password-toggle,
     .resend-label {
+        transition: none;
+    }
+}
+
+.admin-dark .admin-recovery-body {
+    background: var(--a-bg);
+    color: var(--a-ink);
+}
+
+.admin-dark .admin-recovery-card {
+    border-color: var(--a-border);
+    background: var(--a-surface);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.24);
+}
+
+.admin-dark .recovery-back {
+    color: var(--a-muted);
+}
+
+.admin-dark .recovery-back:hover,
+.admin-dark .recovery-password-toggle:hover {
+    color: var(--a-burgundy);
+}
+
+.admin-dark .recovery-back--circle {
+    border-color: var(--a-border);
+    background: #252c2d;
+}
+
+.admin-dark .recovery-back--circle:hover {
+    border-color: var(--a-sage);
+    background: #303938;
+}
+
+.admin-dark .recovery-back--circle:active {
+    background: #29372f;
+}
+
+.admin-dark .recovery-progress,
+.admin-dark .admin-recovery-header > p,
+.admin-dark .recovery-helper,
+.admin-dark .recovery-field > label,
+.admin-dark .resend-area > p,
+.admin-dark .password-success-dialog > p {
+    color: var(--a-muted);
+}
+
+.admin-dark .recovery-progress-bars i {
+    background: #48534e;
+}
+
+.admin-dark .recovery-progress-bars i.is-active {
+    background: var(--a-burgundy);
+}
+
+.admin-dark .recovery-progress-bars i.is-complete {
+    background: var(--a-sage);
+}
+
+.admin-dark .admin-recovery-header .eyebrow {
+    color: var(--a-muted);
+}
+
+.admin-dark .recovery-email-display {
+    color: var(--a-ink);
+}
+
+.admin-dark .recovery-input-wrap input,
+.admin-dark .otp-digit {
+    border-color: var(--a-border);
+    background: #252c2d;
+    color: var(--a-ink);
+}
+
+.admin-dark .recovery-input-wrap input::placeholder {
+    color: #a4b0aa;
+}
+
+.admin-dark .recovery-input-wrap input:hover:not(:focus),
+.admin-dark .otp-digit:hover:not(:focus) {
+    border-color: #56645d;
+}
+
+.admin-dark .recovery-input-wrap input:focus,
+.admin-dark .otp-digit:focus {
+    border-color: var(--a-sage);
+    box-shadow: 0 0 0 3px rgba(131, 184, 153, 0.28);
+}
+
+.admin-dark .recovery-input-wrap input[aria-invalid="true"],
+.admin-dark .otp-digit[aria-invalid="true"] {
+    border-color: var(--a-burgundy);
+    background: #332a2d;
+    box-shadow: 0 0 0 2px rgba(213, 139, 152, 0.2);
+}
+
+.admin-dark .recovery-input-wrap input[aria-invalid="true"]:focus,
+.admin-dark .otp-digit[aria-invalid="true"]:focus {
+    box-shadow: 0 0 0 3px rgba(213, 139, 152, 0.28);
+}
+
+.admin-dark .recovery-input-icon,
+.admin-dark .recovery-password-toggle {
+    color: #a4b0aa;
+}
+
+.admin-dark .recovery-error,
+.admin-dark .resend-label {
+    color: var(--a-burgundy);
+}
+
+.admin-dark .resend-label:hover {
+    color: #e7a3ae;
+}
+
+.admin-dark .recovery-back--circle:focus-visible,
+.admin-dark .recovery-password-toggle:focus-visible,
+.admin-dark .recovery-primary:focus-visible,
+.admin-dark .resend-label:focus-visible {
+    outline: 3px solid var(--a-sage);
+    outline-offset: 3px;
+}
+
+.admin-dark .otp-digit.is-filled {
+    border-color: #65746c;
+    background: #29372f;
+}
+
+.admin-dark .password-success-dialog {
+    border-color: var(--a-border);
+    background: var(--a-surface);
+    color: var(--a-ink);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.48);
+}
+
+.admin-dark .password-success-dialog > p {
+    color: var(--a-muted);
+}
+
+.admin-dark .success-icon {
+    border-color: #45604e;
+    background: #29372f;
+    color: var(--a-sage);
+}
+
+.admin-dark .recovery-primary {
+    background: #7c1f31;
+    color: #fff;
+}
+
+.admin-dark .recovery-primary:hover {
+    background: #8f2b3f;
+}
+
+.admin-dark .recovery-primary:active {
+    background: #681929;
+}
+
+.admin-dark .recovery-primary:disabled {
+    background: #7c1f31;
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .admin-dark .recovery-back--circle,
+    .admin-dark .recovery-password-toggle,
+    .admin-dark .recovery-primary {
         transition: none;
     }
 }
