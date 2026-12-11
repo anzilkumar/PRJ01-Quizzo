@@ -90,7 +90,7 @@ async function submitProfile(form, message) {
     if (message) message.textContent = "Saving your profile…";
     try {
         const response = await fetch("/profile/edit", {
-            method: "POST",
+            method: "PATCH",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify({ name: form.elements.namedItem("name").value }),
         });

@@ -178,7 +178,7 @@ if (form) {
                 return;
             }
 
-            window.location.assign("/verify-email");
+            window.location.replace("/verify-email");
             return;
         } catch {
             showErrorNotice("Unable to complete signup. Please try again.");
