@@ -44,8 +44,31 @@ document.querySelectorAll("[data-password-toggle]").forEach((button) => {
     });
 });
 
-document.querySelector("[data-focus-email]")?.addEventListener("click", () => {
-    document.getElementById("profile-email")?.focus();
+const emailInput = document.getElementById("profile-email");
+const emailAction = document.querySelector("[data-email-action]");
+const savedEmail = emailInput?.dataset.savedEmail?.trim().toLowerCase() || "";
+function updateEmailAction() {
+    if (!emailInput || !emailAction) return;
+    const changed = emailInput.value.trim().toLowerCase() !== savedEmail;
+    emailAction.classList.toggle("is-verify", changed);
+    emailAction.innerHTML = changed ? "Verify" : '<i data-lucide="pencil" aria-hidden="true"></i>';
+    emailAction.setAttribute("aria-label", changed ? "Verify new email address" : "Change email");
+    emailAction.title = changed ? "Verify new email" : "Change email";
+    window.lucide?.createIcons();
+}
+emailInput?.addEventListener("input", updateEmailAction);
+updateEmailAction();
+emailAction?.addEventListener("click", () => {
+    const name = profileForm?.elements.namedItem("name");
+    if (name && name.value.trim() !== name.dataset.savedName?.trim() && !window.confirm("Continue to email verification? Your unsaved name will not be saved.")) return;
+    const proposed = emailInput?.value.trim().toLowerCase() || "";
+    const resume = emailInput?.dataset.resumeEmailChange === "true" && (!proposed || proposed === emailInput.dataset.resumeEmail?.trim().toLowerCase());
+    const params = new URLSearchParams();
+    if (proposed && proposed !== savedEmail) params.set("email", proposed);
+    if (resume) params.set("resume", "1");
+    const query = params.toString();
+    const target = `/profile/change-email${query ? `?${query}` : ""}`;
+    window.location.assign(target);
 });
 
 function setFieldError(form, name, message) {
@@ -65,6 +88,7 @@ function wireForm(selector, validate) {
         const message = form.querySelector("[data-form-message]");
         if (message) message.textContent = "";
         if (selector === "[data-profile-form]") submitProfile(form, message);
+        if (selector === "[data-password-form]") submitPasswordChange(form, message);
     });
 }
 
@@ -74,6 +98,7 @@ wireForm("[data-profile-form]", (form) => {
 });
 
 async function submitProfile(form, message) {
+    const emailNeedsVerification = emailInput && emailInput.value.trim().toLowerCase() !== savedEmail;
     const button = form.querySelector('button[type="submit"]') || document.querySelector(`button[form="${form.id}"][type="submit"]`);
     const original = button?.innerHTML;
     if (button) { button.disabled = true; button.textContent = "Saving…"; }
@@ -90,11 +115,58 @@ async function submitProfile(form, message) {
             if (message) message.textContent = result.message || "Unable to update your profile.";
             return;
         }
-        showProfileSuccess(result.message || "Profile updated successfully.");
+        const successMessage = emailNeedsVerification
+            ? "Profile saved. Verify your proposed email address before it can be changed."
+            : result.message || "Profile updated successfully.";
+        showProfileSuccess(successMessage);
+        if (message && emailNeedsVerification) message.textContent = "Your name was saved. Your email is unchanged until you complete verification; your proposed address is still here.";
         const nameValue = document.querySelector(".profile-fields dd");
         if (nameValue) nameValue.textContent = result.user.name;
+        form.elements.namedItem("name").dataset.savedName = result.user.name;
     } catch {
         if (message) message.textContent = "Unable to update your profile. Check your connection and try again.";
+    } finally {
+        if (button) { button.disabled = false; button.innerHTML = original; window.lucide?.createIcons(); }
+    }
+}
+
+const profileForm = document.querySelector("[data-profile-form]");
+const passwordForm = document.querySelector("[data-password-form]");
+const profileIsDirty = () => Boolean(profileForm && (
+    profileForm.elements.namedItem("name").value.trim() !== profileForm.elements.namedItem("name").dataset.savedName?.trim() ||
+    (emailInput && emailInput.value.trim().toLowerCase() !== savedEmail)
+));
+const passwordIsDirty = () => Boolean(passwordForm && ["currentPassword", "newPassword", "confirmPassword"].some((name) => passwordForm.elements.namedItem(name).value));
+document.querySelectorAll("[data-confirm-unsaved]").forEach((link) => link.addEventListener("click", (event) => {
+    if ((profileIsDirty() || passwordIsDirty()) && !window.confirm("Leave this page? Unsaved account changes will be discarded.")) event.preventDefault();
+}));
+
+async function submitPasswordChange(form, message) {
+    const button = form.querySelector('button[type="submit"]');
+    const original = button?.innerHTML;
+    if (button) { button.disabled = true; button.textContent = "Updating…"; }
+    if (message) message.textContent = "Updating your password…";
+    try {
+        const response = await fetch("/profile/change-password", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({
+                currentPassword: form.elements.namedItem("currentPassword").value,
+                newPassword: form.elements.namedItem("newPassword").value,
+                confirmPassword: form.elements.namedItem("confirmPassword").value,
+            }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            if (result.field) setFieldError(form, result.field, result.message || "Check this field.");
+            if (message) message.textContent = result.message || "Unable to update your password.";
+            return;
+        }
+        form.reset();
+        showProfileSuccess(result.message || "Your password has been updated.");
+        if (message) message.textContent = result.message;
+    } catch {
+        if (message) message.textContent = "Unable to update your password. Check your connection and try again.";
     } finally {
         if (button) { button.disabled = false; button.innerHTML = original; window.lucide?.createIcons(); }
     }

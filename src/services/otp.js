@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import bcrypt from "bcrypt";
 
 import User from "../models/user.js";
@@ -331,6 +331,88 @@ const hashOtp = (otp) => {
 
     return createHmac("sha256", secret).update(otp).digest("hex");
 };
+
+const createEmailChangeOtp = async (user, email, purpose, operationId) => {
+    if (!["email-change-current", "email-change-new"].includes(purpose)) throw new Error("Invalid email change purpose.");
+    const normalizedEmail = email.trim().toLowerCase();
+    const now = new Date();
+    await Otp.updateMany({ userId: user._id, purpose, isUsed: false }, { $set: { isUsed: true } });
+    const otp = generateOtp();
+    const expiresAt = new Date(now.getTime() + OTP_EXPIRY_MINUTES * 60 * 1000);
+    const record = await Otp.create({ email: normalizedEmail, userId: user._id, operationId, otpHash: hashOtp(otp), purpose, deliveryStatus: "pending", expiresAt, cleanupAt: expiresAt });
+    try {
+        await sendOtpEmail(normalizedEmail, otp, {
+            heading: purpose === "email-change-current" ? "Confirm your current email" : "Verify your new email",
+            message: purpose === "email-change-current" ? "Use this code to confirm your current Quizzo email before changing it." : "Use this code to verify the new email address for your Quizzo account.",
+            subject: purpose === "email-change-current" ? "Quizzo — Confirm Current Email" : "Quizzo — Verify New Email",
+            expiryMinutes: OTP_EXPIRY_MINUTES,
+        });
+        const sentAt = new Date();
+        const expires = new Date(sentAt.getTime() + OTP_EXPIRY_MINUTES * 60 * 1000);
+        await Otp.updateOne({ _id: record._id, isUsed: false, deliveryStatus: "pending" }, { $set: { deliveryStatus: "sent", expiresAt: expires, cleanupAt: expires, lastResendAt: sentAt, resendBlockedUntil: new Date(sentAt.getTime() + OTP_RESEND_COOLDOWN_MS) } });
+        return { flowToken: createFlowToken(record._id, normalizedEmail, purpose), serverTime: sentAt.toISOString(), expiresAt: expires.toISOString(), resendAvailableAt: new Date(sentAt.getTime() + OTP_RESEND_COOLDOWN_MS).toISOString() };
+    } catch (error) {
+        await Otp.updateOne({ _id: record._id }, { $set: { deliveryStatus: "failed", isUsed: true } }).catch(() => {});
+        throw error;
+    }
+};
+
+const getEmailChangeOtpRecord = async (email, purpose, flowToken, userId, operationId, session) => {
+    const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const id = getFlowRecordId(normalizedEmail, purpose, flowToken);
+    if (!id) return null;
+    const filter = { _id: id, email: normalizedEmail, purpose, userId, operationId };
+    const query = Otp.findOne(filter);
+    query.select("+verifiedAt");
+    if (session) query.session(session);
+    const record = await query;
+    return record ? { record, filter } : null;
+};
+
+const verifyEmailChangeOtp = async (email, submittedOtp, purpose, flowToken, userId, operationId, retainUntil) => {
+    if (typeof submittedOtp !== "string" || !/^\d{6}$/.test(submittedOtp)) return { success: false, message: "Enter a valid six-digit code." };
+    const found = await getEmailChangeOtpRecord(email, purpose, flowToken, userId, operationId);
+    const { record, filter } = found || {};
+    if (!record || record.isUsed || record.deliveryStatus !== "sent") return { success: false, message: "This verification code is no longer active. Request a new code." };
+    if (record.expiresAt <= new Date()) return { success: false, message: "Verification code has expired. Request a new code." };
+    if (record.attempts >= 5) return { success: false, message: "Maximum verification attempts reached. Request a new code." };
+    const submitted = Buffer.from(hashOtp(submittedOtp), "hex");
+    const stored = Buffer.from(record.otpHash, "hex");
+    if (submitted.length !== stored.length || !timingSafeEqual(submitted, stored)) {
+        await Otp.updateOne({ ...filter, isUsed: false, attempts: { $lt: 5 } }, { $inc: { attempts: 1 } });
+        return { success: false, message: "That code is incorrect. Check it and try again." };
+    }
+    const verifiedAt = new Date();
+    const consumed = await Otp.updateOne({ ...filter, isUsed: false, deliveryStatus: "sent", attempts: { $lt: 5 }, expiresAt: { $gt: verifiedAt } }, { $set: { isUsed: true, verifiedAt, ...(retainUntil ? { cleanupAt: retainUntil } : {}) } });
+    return consumed.modifiedCount === 1 ? { success: true, flowToken } : { success: false, message: "This verification code is no longer active. Request a new code." };
+};
+
+const resendEmailChangeOtp = async (email, purpose, flowToken, userId, operationId) => {
+    const found = await getEmailChangeOtpRecord(email, purpose, flowToken, userId, operationId);
+    const { record, filter } = found || {};
+    if (!record || record.isUsed || record.deliveryStatus !== "sent") return { success: false, status: 400, message: "This verification request is no longer active. Request a new code." };
+    const now = new Date();
+    const availableAt = record.resendBlockedUntil || new Date((record.lastResendAt || record.createdAt).getTime() + OTP_RESEND_COOLDOWN_MS);
+    if (availableAt > now) return { success: false, status: 429, message: "Please wait before requesting another code.", resendAvailableAt: availableAt.toISOString(), serverTime: now.toISOString() };
+    const reservationAt = new Date();
+    const reserved = await Otp.updateOne({ ...filter, isUsed: false, deliveryStatus: "sent", $or: [{ resendBlockedUntil: null }, { resendBlockedUntil: { $lte: reservationAt } }] }, { $set: { lastResendAt: reservationAt, resendBlockedUntil: new Date(reservationAt.getTime() + OTP_RESEND_COOLDOWN_MS) } });
+    if (reserved.modifiedCount !== 1) return { success: false, status: 429, message: "Please wait before requesting another code." };
+    let otp;
+    try {
+        otp = generateOtp();
+        await sendOtpEmail(record.email, otp, { heading: purpose === "email-change-current" ? "Confirm your current email" : "Verify your new email", message: "Use this code to continue your Quizzo email change.", subject: "Quizzo — Email Change Verification", expiryMinutes: OTP_EXPIRY_MINUTES });
+    } catch (error) {
+        await Otp.updateOne({ _id: record._id, lastResendAt: reservationAt }, { $set: { lastResendAt: record.lastResendAt || null, resendBlockedUntil: record.resendBlockedUntil || null } }).catch(() => {});
+        throw error;
+    }
+    const sentAt = new Date();
+    const expiresAt = new Date(sentAt.getTime() + OTP_EXPIRY_MINUTES * 60 * 1000);
+    const updated = await Otp.updateOne({ ...filter, isUsed: false, lastResendAt: reservationAt }, { $set: { otpHash: hashOtp(otp), expiresAt, cleanupAt: expiresAt, attempts: 0, lastResendAt: sentAt, resendBlockedUntil: new Date(sentAt.getTime() + OTP_RESEND_COOLDOWN_MS) }, $inc: { resendCount: 1 } });
+    if (updated.modifiedCount !== 1) return { success: false, status: 409, message: "The code request could not be completed. Please try again." };
+    return { success: true, flowToken, serverTime: sentAt.toISOString(), expiresAt: expiresAt.toISOString(), resendAvailableAt: new Date(sentAt.getTime() + OTP_RESEND_COOLDOWN_MS).toISOString() };
+};
+
+const newEmailChangeOperationId = () => randomUUID();
 
 const createEmailVerificationOtp = async (user) => {
     let otp;
@@ -1205,4 +1287,9 @@ export {
     verifyAdminForgotPasswordOtp,
     hasValidAdminForgotPasswordAuthorization,
     completeAdminForgotPasswordReset,
+    createEmailChangeOtp,
+    verifyEmailChangeOtp,
+    resendEmailChangeOtp,
+    getEmailChangeOtpRecord,
+    newEmailChangeOperationId,
 };

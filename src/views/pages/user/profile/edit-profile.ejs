@@ -16,7 +16,9 @@
                 <span class="edit-profile-diamond"><i></i></span>
             </div>
             <header class="edit-profile-header">
-                <a class="edit-profile-back" href="/profile" aria-label="Back to profile"><i data-lucide="arrow-left"></i></a>
+                    <a class="edit-profile-back-control" href="/profile" data-confirm-unsaved aria-label="Back to My Account">
+                        <span class="edit-profile-back"><i data-lucide="arrow-left" aria-hidden="true"></i></span>
+                    </a>
                 <h1>Edit Profile</h1>
                 <span aria-hidden="true"></span>
             </header>
@@ -29,7 +31,7 @@
                     <label class="edit-profile-field" for="profile-name">
                         <span>NAME</span>
                         <span class="edit-profile-input-wrap">
-                            <input id="profile-name" name="name" type="text" value="<%= profileData.name || '' %>" autocomplete="name" required minlength="3" maxlength="50" aria-describedby="profile-name-error" />
+                            <input id="profile-name" name="name" type="text" value="<%= profileData.name || '' %>" data-saved-name="<%= profileData.name || '' %>" autocomplete="name" required minlength="3" maxlength="50" aria-describedby="profile-name-error" />
                             <i data-lucide="user-round" aria-hidden="true"></i>
                         </span>
                         <small class="field-error" id="profile-name-error" data-error-for="name" role="alert" hidden></small>
@@ -37,22 +39,22 @@
                     <div class="edit-profile-field">
                         <label for="profile-email">EMAIL</label>
                         <span class="edit-profile-input-wrap">
-                            <input class="edit-profile-email" id="profile-email" name="email" type="email" value="<%= profileData.email || '' %>" autocomplete="email" inputmode="email" />
-                            <button class="edit-profile-pencil" type="button" data-focus-email aria-label="Focus email address"><i data-lucide="pencil" aria-hidden="true"></i></button>
+                            <input class="edit-profile-email" id="profile-email" name="email" type="email" value="<%= pendingEmail || profileData.email || '' %>" data-saved-email="<%= profileData.email || '' %>" data-resume-email-change="<%= resumeEmailChange ? 'true' : 'false' %>" data-resume-email="<%= resumeEmail || '' %>" autocomplete="email" inputmode="email" />
+                            <button class="edit-profile-pencil" type="button" data-email-action aria-label="Change email"><i data-lucide="pencil" aria-hidden="true"></i></button>
                         </span>
                     </div>
                     <div class="edit-profile-field">
                         <span>PASSWORD</span>
                         <div class="edit-profile-password" aria-label="Password hidden">
                             <span aria-hidden="true">• • • • • • • •</span>
-                            <a class="edit-profile-pencil" href="/profile/change-password" aria-label="Change password"><i data-lucide="pencil" aria-hidden="true"></i></a>
+                        <a class="edit-profile-pencil" href="/profile/change-password" data-confirm-unsaved aria-label="Change password"><i data-lucide="pencil" aria-hidden="true"></i></a>
                         </div>
                     </div>
                 </div>
                 <p class="preview-message" role="status" aria-live="polite" data-form-message></p>
             </form>
             <div class="edit-profile-actions">
-                <a class="edit-profile-cancel" href="/profile">Cancel</a>
+                    <a class="edit-profile-cancel" href="/profile" data-confirm-unsaved>Cancel</a>
                 <button class="edit-profile-save" type="submit" form="edit-profile-form">Save</button>
             </div>
         </main>

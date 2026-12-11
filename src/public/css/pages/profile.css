@@ -665,31 +665,18 @@
 }
 
 .account-header {
-    display: grid;
+    display: flex;
     min-height: 58px;
-    grid-template-columns: 1fr auto 1fr;
     align-items: center;
+    justify-content: center;
     border-bottom: 1px solid var(--color-border);
     background: var(--color-card);
     padding: 0 18px;
 }
 
 .account-header h1 {
-    font: 600 0.95rem var(--font-display);
+    font: 700 1.15rem var(--font-display);
 }
-
-.account-back {
-    display: grid;
-    width: 34px;
-    height: 34px;
-    place-items: center;
-    border: 1px solid var(--color-border);
-    border-radius: 50%;
-    color: var(--color-text-primary);
-    text-decoration: none;
-}
-
-.account-back svg { width: 17px; height: 17px; }
 
 .account-layout {
     display: grid;
@@ -1476,10 +1463,13 @@ html.light .account-layout .performance-card strong {
 .edit-profile-toast { position: fixed; z-index: 5; top: 18px; left: 50%; display: flex; width: max-content; max-width: calc(100vw - 32px); align-items: center; gap: 9px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--color-success) 35%, var(--color-border)); border-radius: 12px; background: var(--color-card); padding: 11px 16px; box-shadow: 0 8px 24px var(--color-shadow-card); color: var(--color-text-primary); font-size: 0.84rem; }
 .edit-profile-toast[hidden] { display: none; }
 .edit-profile-toast svg { width: 18px; height: 18px; flex: none; color: var(--color-success); }
-.edit-profile-header { z-index: 1; display: grid; width: min(100%, 920px); min-height: 40px; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.edit-profile-header { z-index: 1; display: grid; width: min(100%, 920px); min-height: 40px; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
 .edit-profile-header h1 { color: var(--color-text-primary); font: 700 1.4rem/1.3 var(--font-display); text-align: center; }
-.edit-profile-back { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--color-border); border-radius: 50%; background: var(--color-card); box-shadow: 0 3px 10px var(--color-shadow-card); color: var(--color-text-primary); text-decoration: none; transition: transform var(--transition-fast), box-shadow var(--transition-fast); }
-.edit-profile-back:hover { transform: translateX(-2px); box-shadow: 0 5px 14px var(--color-shadow-card); }
+.edit-profile-back-control { display: inline-flex; width: fit-content; min-width: 0; align-items: center; gap: 10px; color: var(--color-text-secondary); font: 500 0.82rem var(--font-sans); text-decoration: none; }
+.edit-profile-back-control:hover { color: var(--color-accent); }
+.edit-profile-back { display: grid; width: 38px; height: 38px; flex: none; place-items: center; border: 1px solid var(--color-border); border-radius: 50%; background: var(--color-card); box-shadow: 0 3px 10px var(--color-shadow-card); color: var(--color-text-primary); transition: transform var(--transition-fast), box-shadow var(--transition-fast); }
+.edit-profile-back-control:hover .edit-profile-back { transform: translateX(-2px); box-shadow: 0 5px 14px var(--color-shadow-card); }
+.edit-profile-back-label { white-space: nowrap; }
 .edit-profile-back svg { width: 17px; height: 17px; }
 .edit-profile-card { z-index: 1; display: grid; width: min(557px, 100%); min-height: 364px; align-content: start; gap: 18px; margin-top: 48px; padding: 24px 28px 16px; border: 1px solid color-mix(in srgb, var(--color-border) 78%, #dfd2bb); border-radius: 19px; background: color-mix(in srgb, var(--color-card) 95%, #f3eadb); box-shadow: 0 12px 30px var(--color-shadow-card); }
 .edit-profile-card-heading { display: flex; min-height: 40px; align-items: center; gap: 11px; border-bottom: 1px solid var(--color-border); padding-bottom: 13px; }
@@ -1497,6 +1487,7 @@ html.light .account-layout .performance-card strong {
 .edit-profile-password > span { color: var(--color-text-secondary); font-size: 0.9rem; }
 .edit-profile-pencil { position: absolute; top: 50%; right: 7px; display: grid; width: 28px; height: 28px; place-items: center; transform: translateY(-50%); border: 0; border-radius: 50%; background: var(--color-accent-soft); color: var(--color-accent); cursor: pointer; transition: transform var(--transition-fast), background-color var(--transition-fast); }
 .edit-profile-pencil:hover { transform: translateY(calc(-50% - 1px)); background: color-mix(in srgb, var(--color-accent-soft) 70%, var(--color-accent)); }
+.edit-profile-pencil.is-verify { width: auto; min-width: 50px; padding: 0 8px; border-radius: 999px; font: 700 0.66rem var(--font-sans); }
 .edit-profile-pencil svg { width: 14px; height: 14px; }
 .edit-profile-card .preview-message { min-height: 1.2em; margin-top: -13px; font-size: 0.72rem; }
 .edit-profile-actions { z-index: 1; display: flex; justify-content: center; gap: 10px; margin-top: 29px; }
@@ -1511,10 +1502,79 @@ html.light .account-layout .performance-card strong {
 .edit-profile-top-circle { position: absolute; top: max(104px, calc((100dvh - 470px) / 2)); right: max(calc((100% - 557px) / 2 - 12px), 8%); width: 55px; height: 55px; border: 1px dashed currentColor; border-radius: 50%; opacity: 0.45; }
 .edit-profile-diamond { position: absolute; top: 59%; right: max(calc((100% - 720px) / 2 - 92px), 5%); display: grid; width: 65px; height: 65px; place-items: center; border: 1px solid currentColor; border-radius: 12px; opacity: 0.45; transform: rotate(45deg); }
 .edit-profile-diamond i { width: 18px; height: 18px; border: 1px dashed currentColor; border-radius: 50%; }
+.email-change-card { gap: 22px; }
+.email-change-card [hidden] { display: none !important; }
+.email-change-layout { display: grid; min-height: 350px; grid-template-columns: 248px minmax(0, 1fr); align-items: stretch; gap: 46px; }
+.email-change-progress { display: flex; align-items: center; border-right: 1px solid var(--color-border); padding: 8px 28px 8px 0; }
+.email-change-steps { display: grid; width: 100%; gap: 19px; margin: 0; padding: 0; list-style: none; }
+.email-change-steps li { position: relative; display: flex; min-height: 40px; align-items: center; gap: 12px; color: var(--color-text-secondary); font-size: 0.8rem; line-height: 1.35; white-space: nowrap; }
+.email-change-steps li:not(:last-child)::after { position: absolute; top: 35px; left: 16px; width: 1px; height: 24px; background: var(--color-border); content: ""; }
+.email-step-number { display: grid; width: 32px; height: 32px; flex: none; place-items: center; border: 1px solid var(--color-border); border-radius: 50%; color: var(--color-text-secondary); font-size: 0.74rem; font-weight: 700; }
+.email-change-steps li.is-active { color: var(--color-text-primary); font-weight: 700; }
+.email-change-steps li.is-active .email-step-number { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); }
+.email-change-steps li.is-complete { color: var(--color-success); font-weight: 600; }
+.email-change-steps li.is-complete:not(:last-child)::after { background: var(--color-success); }
+.email-change-steps li.is-complete .email-step-number { border-color: var(--color-success); background: var(--color-success); color: #fff; }
+.email-change-steps li.is-complete .email-step-number::before { content: "✓"; }
+.email-change-steps li.is-complete .email-step-number { font-size: 0; }
+.email-change-steps li.is-complete .email-step-number::before { font-size: 0.78rem; }
+.email-change-flow { display: grid; min-width: 0; align-content: center; }
+.email-change-flow > section { display: grid; min-height: 320px; align-content: center; gap: 19px; }
+.email-change-flow .profile-kicker { margin: 0; }
+.email-change-card h2 { color: var(--color-text-primary); font: 600 1rem/1.35 var(--font-display); }
+.email-change-card p { color: var(--color-text-secondary); font-size: 0.86rem; line-height: 1.55; }
+.email-change-card p strong { overflow-wrap: anywhere; color: var(--color-text-primary); }
+.email-change-card form { display: grid; gap: 14px; }
+.email-change-card .profile-field input { display: block; width: 100%; height: 44px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-input-bg); padding: 0 13px; color: var(--color-text-primary); font: 400 0.88rem var(--font-sans); }
+.email-change-card form[data-new-email-form] { width: min(100%, 520px); gap: 20px; }
+.email-change-card .profile-button-primary { min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--color-accent); color: #fff; cursor: pointer; font: 600 0.8rem var(--font-sans); }
+.email-change-card .profile-button-primary:disabled { cursor: wait; opacity: 0.65; }
+.email-change-card .email-verify-button { min-height: 34px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-bg-secondary); padding: 0 15px; color: var(--color-text-primary); cursor: pointer; font: 600 0.74rem var(--font-sans); }
+.email-change-card .email-verify-button:disabled { cursor: wait; opacity: 0.65; }
+.email-otp-label { display: block; color: var(--color-text-primary); font-size: 0.8rem; font-weight: 600; line-height: 1.5; }
+.email-otp-label strong { overflow-wrap: anywhere; }
+.email-otp-digits { display: grid; width: min(100%, 360px); grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.email-otp-digit { width: 100%; min-width: 0; height: 48px; border: 1px solid var(--color-border); border-radius: 9px; background: var(--color-input-bg); color: var(--color-text-primary); font: 600 1.05rem var(--font-sans); text-align: center; text-decoration: none; }
+.email-otp-digit:focus { border-color: var(--color-border-focus); outline: 0; box-shadow: 0 0 0 3px var(--color-shadow); }
+.email-otp-digit[aria-invalid="true"] { border-color: var(--color-error); }
+.email-otp-resend-row { display: flex; width: min(100%, 360px); min-height: 22px; justify-content: flex-end; }
+.email-resend-link { border: 0; background: transparent; padding: 0; color: var(--color-accent); cursor: pointer; font: 500 0.76rem var(--font-sans); text-align: right; text-decoration: underline; text-underline-offset: 3px; }
+.email-resend-link:hover:not(:disabled) { text-decoration: underline; }
+.email-resend-link:focus-visible { border-radius: 3px; outline: 2px solid var(--color-border-focus); outline-offset: 3px; }
+.email-resend-link:disabled { color: var(--color-text-secondary); cursor: default; text-decoration: none; }
+.email-resend-link[data-loading="true"]::after { content: "Sending…"; }
+.email-resend-link[data-loading="true"] [data-resend-countdown], .email-resend-link[data-loading="true"] [data-resend-active] { display: none; }
+.email-otp-actions { display: flex; width: min(100%, 360px); justify-content: flex-start; }
+.email-change-card .email-step-success { margin: 0; color: var(--color-success); font-size: 0.78rem; }
+.email-change-card .preview-message { min-height: 1.2em; margin: 0; font-size: 0.8rem; }
+.email-change-card .preview-message.is-error { color: var(--color-error); }
+.email-change-card .preview-message.is-success { color: var(--color-success); }
+.account-inner-page { gap: 0; }
+.account-inner-page .edit-profile-header { margin-bottom: 36px; }
+.account-inner-page .edit-profile-header h1 { white-space: nowrap; }
+.account-form-description { width: min(557px, 100%); margin: -17px auto 16px; color: var(--color-text-secondary); font-size: 0.86rem; line-height: 1.5; text-align: center; }
+.account-password-card { width: min(557px, 100%); min-height: 0; gap: 12px; margin: 0; padding: 24px 28px 20px; }
+.account-password-card > form { display: grid; gap: 17px; }
+.account-password-card .profile-form-actions { margin-top: 0; }
+.email-change-page .edit-profile-header { margin-bottom: 18px; }
+.email-change-page .email-change-intro { margin: 0 auto 22px; }
+.email-change-page .email-change-card { width: min(960px, 100%); min-height: 430px; margin: 0; padding: 38px 44px; }
+@media (max-width: 680px) {
+    .email-change-layout { min-height: 0; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    .email-change-progress { display: block; border-right: 0; border-bottom: 1px solid var(--color-border); padding: 0 0 16px; }
+    .email-change-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+    .email-change-steps li { min-height: 66px; flex-direction: column; justify-content: flex-start; gap: 7px; font-size: 0.63rem; text-align: center; white-space: normal; }
+    .email-change-steps li:not(:last-child)::after { top: 15px; left: calc(50% + 17px); width: calc(100% - 34px); height: 1px; }
+    .email-change-progress .email-step-number { width: 30px; height: 30px; }
+    .email-change-flow > section { min-height: 270px; gap: 16px; }
+    .email-change-page .email-change-card { min-height: 0; padding: 25px 24px; }
+}
 @media (max-width: 600px) {
     .edit-profile-page { padding: 20px 16px 32px; }
-    .edit-profile-header { min-height: 38px; }
-    .edit-profile-header h1 { font-size: 1.2rem; }
+    .edit-profile-header { min-height: 0; row-gap: 11px; }
+    .edit-profile-header h1 { grid-column: 1 / -1; grid-row: 1; font-size: 1.2rem; }
+    .edit-profile-header > span[aria-hidden="true"] { display: none; }
+    .edit-profile-back-control { grid-column: 1; grid-row: 2; gap: 7px; font-size: 0.72rem; }
     .edit-profile-back { width: 36px; height: 36px; }
     .edit-profile-card { min-height: 0; gap: 17px; margin-top: 38px; padding: 21px 19px 14px; }
     .edit-profile-fields { gap: 12px; }
@@ -1522,4 +1582,14 @@ html.light .account-layout .performance-card strong {
     .edit-profile-hexagon { top: 20%; left: -20px; width: 48px; height: 55px; }
     .edit-profile-top-circle { top: 104px; right: 8px; width: 42px; height: 42px; }
     .edit-profile-diamond { top: 64%; right: -24px; width: 52px; height: 52px; }
+    .account-inner-page .edit-profile-header { margin-bottom: 25px; }
+    .account-form-description { margin-top: -8px; }
+    .account-password-card { padding: 20px 18px 17px; }
+    .email-change-page .email-change-card { padding: 20px 16px; }
+    .email-change-layout { gap: 20px; }
+    .email-change-steps li { font-size: 0.58rem; }
+    .email-change-progress .email-step-number { width: 27px; height: 27px; }
+    .email-change-steps li:not(:last-child)::after { top: 13px; left: calc(50% + 15px); width: calc(100% - 30px); }
+    .email-otp-digits { gap: 6px; }
+    .email-otp-digit { height: 44px; border-radius: 8px; }
 }

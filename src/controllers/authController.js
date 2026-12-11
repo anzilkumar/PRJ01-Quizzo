@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import { createHash } from "node:crypto";
 import User from "../models/user.js";
+import { validatePassword } from "../validators/signupValidation.js";
 import { validateSignup } from "../validators/signupValidation.js";
 import { cancelOtp, createEmailVerificationOtp, ensureEmailVerificationOtp, getOtpState, resendOtp, verifyEmailOtp, } from "../services/otp.js";
 import { AUTH_COOKIE_NAME, createAuthToken, getAuthCookieMaxAge, getAuthCookieOptions } from "../utils/authToken.js";
@@ -292,6 +293,9 @@ const getEditProfile = (req, res) => {
     res.render("pages/user/profile/edit-profile", {
         currentPath: "/profile/edit",
         profile: req.user,
+        pendingEmail: typeof req.query?.pendingEmail === "string" ? req.query.pendingEmail : "",
+        resumeEmail: typeof req.query?.pendingEmail === "string" ? req.query.pendingEmail : "",
+        resumeEmailChange: req.query?.resumeEmailChange === "1",
     });
 };
 
@@ -326,6 +330,27 @@ const getProfileChangePassword = (req, res) => {
     });
 };
 
+const postProfileChangePassword = async (req, res) => {
+    const currentPassword = typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
+    const newPassword = typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+    const confirmPassword = typeof req.body?.confirmPassword === "string" ? req.body.confirmPassword : "";
+    if (!currentPassword) return res.status(400).json({ success: false, field: "currentPassword", message: "Enter your current password." });
+    const passwordError = validatePassword(newPassword);
+    if (passwordError) return res.status(400).json({ success: false, field: "newPassword", message: passwordError });
+    if (newPassword !== confirmPassword) return res.status(400).json({ success: false, field: "confirmPassword", message: "Passwords do not match." });
+    try {
+        const user = await User.findOne({ _id: req.user._id, status: "active", isEmailVerified: true }).select("+password");
+        if (!user?.password) return res.status(400).json({ success: false, field: "currentPassword", message: "This account does not have a password to change." });
+        if (!(await bcrypt.compare(currentPassword, user.password))) return res.status(400).json({ success: false, field: "currentPassword", message: "Your current password is incorrect." });
+        if (currentPassword === newPassword) return res.status(400).json({ success: false, field: "newPassword", message: "Choose a password different from your current password." });
+        const password = await bcrypt.hash(newPassword, 12);
+        const changedAt = new Date();
+        const result = await User.updateOne({ _id: user._id, password: user.password, status: "active" }, { $set: { password, passwordChangedAt: changedAt } });
+        if (result.modifiedCount !== 1) return res.status(409).json({ success: false, message: "Your password changed during this request. Reload and try again." });
+        return res.json({ success: true, message: "Your password has been updated." });
+    } catch { return res.status(500).json({ success: false, message: "Unable to update your password right now. Please try again." }); }
+};
+
 const logout = (req, res) => {
     res.clearCookie(AUTH_COOKIE_NAME, getAuthCookieOptions());
     return res.redirect("/");
@@ -348,5 +373,6 @@ export default {
     getEditProfile,
     postEditProfile,
     getProfileChangePassword,
+    postProfileChangePassword,
     logout,
 };

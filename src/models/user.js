@@ -14,8 +14,11 @@ const userSchema = new mongoose.Schema(
             unique: true,
             lowercase: true,
             trim: true,
-            immutable: true,
         },
+
+        emailChangeOperationId: { type: String, default: null, select: false },
+        emailChangeOperationExpiresAt: { type: Date, default: null, select: false },
+        emailChangeProposedEmail: { type: String, default: null, lowercase: true, trim: true, select: false },
 
         password: {
             type: String,

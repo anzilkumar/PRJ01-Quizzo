@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import authController from "../controllers/authController.js";
+import emailChangeController from "../controllers/emailChangeController.js";
 import googleAuthController from "../controllers/googleAuthController.js";
 import requireUser, { noStore, redirectAuthenticatedUser } from "../middlewares/requireUser.js";
 
@@ -23,7 +24,16 @@ router.get("/quiz", requireUser, authController.getQuiz);
 router.get("/profile", requireUser, authController.getProfile);
 router.get("/profile/edit", requireUser, authController.getEditProfile);
 router.patch("/profile/edit", requireUser, authController.postEditProfile);
+router.get("/profile/change-email", requireUser, emailChangeController.getPage);
+router.post("/profile/change-email/start", requireUser, emailChangeController.postStart);
+router.post("/profile/change-email/verify-current", requireUser, emailChangeController.postVerifyCurrent);
+router.post("/profile/change-email/send-new", requireUser, emailChangeController.postSendNew);
+router.post("/profile/change-email/verify-new", requireUser, emailChangeController.postVerifyNew);
+router.post("/profile/change-email/confirm", requireUser, emailChangeController.postConfirm);
+router.post("/profile/change-email/resend", requireUser, emailChangeController.postResend);
+router.post("/profile/change-email/cancel", requireUser, emailChangeController.postCancel);
 router.get("/profile/change-password", requireUser, authController.getProfileChangePassword);
+router.patch("/profile/change-password", requireUser, authController.postProfileChangePassword);
 router.post("/logout", authController.logout);
 
 export default router;

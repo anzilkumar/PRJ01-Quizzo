@@ -35,8 +35,10 @@ const otpSchema = new mongoose.Schema(
         purpose: {
             type: String,
             required: true,
-            enum: ["email-verification", "forgot-password", "update-password", "admin-forgot-password"],
+            enum: ["email-verification", "forgot-password", "update-password", "admin-forgot-password", "email-change-current", "email-change-new"],
         },
+
+        operationId: { type: String, default: null, select: false },
 
         expiresAt: {
             type: Date,
@@ -70,6 +72,8 @@ const otpSchema = new mongoose.Schema(
             type: Boolean,
             default: false,
         },
+
+        verifiedAt: { type: Date, default: null, select: false },
 
         resetVerifiedAt: {
             type: Date,
@@ -113,6 +117,7 @@ otpSchema.index(
         name: "one_unused_otp_per_email_purpose",
     },
 );
+otpSchema.index({ userId: 1, operationId: 1, purpose: 1, isUsed: 1 });
 
 const Otp = mongoose.model("Otp", otpSchema);
 
