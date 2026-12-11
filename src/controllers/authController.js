@@ -80,6 +80,7 @@ const postLogin = async (req, res) => {
             return sendLoginError(403, "This account is not eligible to sign in.", email);
         }
 
+        await ensurePersonalReferralCode(user._id);
         await updateUserLastLogin(user._id);
         res.cookie(AUTH_COOKIE_NAME, createAuthToken(user), {
             ...getAuthCookieOptions(),
@@ -274,12 +275,10 @@ const getQuiz = (req, res) => {
 };
 
 const getProfile = async (req, res) => {
-    const referralCode = req.user.referralCode || await ensurePersonalReferralCode(req.user._id);
     res.render("pages/user/profile/main-hero", {
         currentPath: "/profile",
         profile: {
             ...req.user,
-            referralCode,
             performance: {
                 quizzes: req.user.performance?.quickQuizzesTaken ?? 0,
                 contests: req.user.performance?.contestsAttempted ?? 0,

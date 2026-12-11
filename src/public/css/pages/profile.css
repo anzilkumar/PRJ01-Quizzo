@@ -657,6 +657,147 @@
     height: 16px;
 }
 
+/* My Account uses a compact page-specific shell without the global site chrome. */
+.account-shell {
+    display: flex;
+    min-height: 100dvh;
+    flex-direction: column;
+}
+
+.account-header {
+    display: grid;
+    min-height: 58px;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-card);
+    padding: 0 18px;
+}
+
+.account-header h1 {
+    font: 600 0.95rem var(--font-display);
+}
+
+.account-back {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    color: var(--color-text-primary);
+    text-decoration: none;
+}
+
+.account-back svg { width: 17px; height: 17px; }
+
+.account-layout {
+    display: grid;
+    min-height: calc(100dvh - 58px);
+    flex: 1;
+    grid-template-columns: 220px minmax(0, 1fr);
+}
+
+.account-layout .account-sidebar {
+    position: static;
+    min-height: 0;
+    align-self: stretch;
+    border-right: 1px solid var(--color-border);
+    padding: 24px 14px 12px;
+}
+
+.account-sidebar-label { margin: 0 0 10px; padding: 0 10px; font-size: 0.62rem; }
+.account-nav-item { min-height: 38px; font-size: 0.82rem; }
+.account-nav-item.is-unavailable { cursor: default; }
+.account-sidebar-bottom form { margin: 0; }
+.account-logout-link {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+}
+
+.account-page {
+    display: block;
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: clamp(22px, 3vw, 40px) clamp(20px, 5vw, 58px);
+}
+
+.account-content { gap: 18px; }
+.account-card { padding: 22px 24px; }
+.account-card-heading { padding-bottom: 12px; }
+.account-card-heading h2 { font: 700 1.2rem/1.25 var(--font-display); }
+.profile-details { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding-top: 12px; }
+.profile-avatar-wrap, .profile-avatar { width: 68px; height: 68px; }
+.profile-fields > div { padding: 5px 0 8px; }
+.profile-fields dt { font-size: 0.62rem; }
+.profile-fields dd { font-size: 0.78rem; }
+
+.referral-card {
+    min-height: 92px;
+    padding: 18px 24px;
+}
+
+.referral-content { min-width: 0; }
+.referral-eyebrow { font-size: 0.62rem; }
+.referral-content code {
+    display: block;
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+    font: 800 clamp(1.35rem, 3vw, 1.85rem)/1.1 var(--font-display);
+    letter-spacing: 0.06em;
+}
+.referral-card > .profile-button-primary { flex: none; border-radius: 99px; }
+
+.performance-section { gap: 14px; margin-top: 20px; }
+.section-heading h2 { font-size: 1.05rem; }
+.performance-grid { gap: clamp(12px, 3vw, 30px); }
+.performance-card { min-height: 96px; padding: 12px; }
+.performance-label { font-size: 0.58rem; }
+.performance-card strong { font-size: 1.75rem; }
+
+@media (max-width: 850px) {
+    .account-layout { grid-template-columns: minmax(0, 1fr); align-content: start; }
+    .account-layout .account-sidebar {
+        flex-direction: row;
+        align-items: center;
+        overflow-x: auto;
+        border-right: 0;
+        border-bottom: 1px solid var(--color-border);
+        padding: 10px 14px;
+    }
+    .account-sidebar-label { display: none; }
+    .account-nav-item { flex: none; }
+    .account-sidebar-bottom { display: block; margin: 0 0 0 auto; border: 0; padding: 0; }
+    .account-page { padding-top: 22px; }
+}
+
+@media (max-width: 600px) {
+    .account-header { min-height: 54px; }
+    .account-layout { min-height: calc(100dvh - 54px); }
+    .account-layout .account-sidebar { gap: 3px; padding: 8px 10px; }
+    .account-nav-item { min-height: 36px; gap: 6px; padding: 0 9px; font-size: 0.72rem; }
+    .account-nav-item svg { width: 14px; height: 14px; }
+    .account-page { padding: 16px 12px 24px; }
+    .account-content { gap: 14px; }
+    .account-card { padding: 17px; }
+    .profile-details { grid-template-columns: 54px minmax(0, 1fr); gap: 10px; }
+    .profile-avatar-wrap, .profile-avatar { width: 50px; height: 50px; }
+    .profile-avatar svg { width: 23px; height: 23px; }
+    .referral-card { align-items: flex-start; flex-direction: row; gap: 10px; padding: 16px; }
+    .referral-eyebrow { font-size: 0.53rem; line-height: 1.45; }
+    .referral-content code { font-size: clamp(1rem, 5vw, 1.45rem); }
+    .referral-card > .profile-button-primary { min-height: 36px; gap: 5px; padding: 0 10px; font-size: 0.7rem; }
+    .performance-grid { grid-template-columns: 1fr; gap: 9px; }
+    .performance-card { min-height: 72px; grid-template-columns: 28px minmax(0, 1fr) auto; }
+    .performance-card strong { grid-column: 3; grid-row: 1 / 3; }
+    .account-sidebar-bottom { margin-left: auto; }
+}
+
 @media (max-width: 850px) {
     .account-page {
         grid-template-columns: 1fr;
@@ -753,4 +894,632 @@
     .profile-form-actions > * {
         width: 100%;
     }
+}
+
+@media (max-width: 850px) {
+    .account-layout .account-sidebar-bottom { display: block; }
+}
+
+@media (max-width: 600px) {
+    .account-layout .account-sidebar-bottom { display: block; }
+}
+
+/* My Account desktop density and controls. */
+.account-layout .account-content { gap: 16px; }
+
+.account-layout .referral-card {
+    min-height: 140px;
+    border-radius: var(--radius-md);
+}
+
+.account-layout .performance-card {
+    position: relative;
+    min-height: 120px;
+    grid-template-columns: 30px minmax(0, 1fr);
+    align-content: start;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 12px;
+}
+
+.account-layout .performance-card strong {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    left: 12px;
+    grid-column: auto;
+    grid-row: auto;
+    width: auto;
+    transform: translateY(-50%);
+    text-align: center;
+}
+
+.account-layout .account-logout-link {
+    font: 400 0.78rem/1.4 var(--font-sans);
+}
+
+.account-layout .account-logout-link:hover {
+    background: color-mix(in srgb, var(--color-error) 12%, transparent);
+    color: var(--color-error);
+}
+
+@media (max-width: 600px) {
+    .account-layout .performance-card {
+        min-height: 104px;
+        grid-template-columns: 28px minmax(0, 1fr);
+    }
+
+    .account-layout .account-logout-link { font-size: 0.68rem; }
+}
+
+@media (min-width: 851px) {
+    .account-layout {
+        grid-template-rows: minmax(0, 1fr);
+    }
+
+    .account-layout .account-page {
+        display: flex;
+        flex-direction: column;
+        padding-block: clamp(14px, 2.5vh, 24px);
+    }
+
+    .account-layout .account-content {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+    }
+
+    .account-layout .referral-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: stretch;
+        column-gap: clamp(24px, 5vw, 64px);
+        margin-block: auto;
+    }
+
+    .account-layout .referral-content { display: contents; }
+
+    .account-layout .referral-eyebrow {
+        grid-column: 1;
+        grid-row: 1;
+        align-self: start;
+    }
+
+    .account-layout .referral-content code {
+        grid-column: 1;
+        grid-row: 2;
+        align-self: center;
+        margin-top: 0;
+    }
+
+    .account-layout .referral-card > .profile-button-primary {
+        grid-column: 2;
+        grid-row: 1 / 4;
+        align-self: center;
+    }
+
+    .account-layout .performance-section { margin-top: 0; }
+}
+
+@media (max-width: 850px) {
+    .account-layout .account-content { gap: 16px; }
+}
+
+@media (max-width: 600px) {
+    .account-layout .account-content { gap: 14px; }
+}
+
+/* My Account refinements. */
+.account-layout .profile-summary .icon-action {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    background: transparent;
+    padding: 0;
+}
+
+.account-layout .profile-summary .icon-action:hover {
+    background: transparent;
+    opacity: 0.72;
+}
+
+.account-layout .referral-card {
+    border-radius: var(--radius-md);
+}
+
+.account-layout .referral-doodle-layer {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.account-layout .referral-doodle {
+    position: absolute;
+    display: block;
+    height: auto;
+    overflow: visible;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2.8;
+    pointer-events: none;
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.account-layout .referral-doodle--star {
+    top: 18%;
+    left: 8%;
+    right: auto;
+    width: 28px;
+    color: var(--referral-doodle-amber);
+    stroke-width: 2.4;
+    animation: referral-doodle-star-sweep 22s ease-in-out 0.3s infinite;
+}
+
+.account-layout .referral-doodle--plus {
+    top: 76%;
+    left: 25%;
+    right: auto;
+    width: 18px;
+    color: var(--referral-doodle-blue);
+    stroke-width: 3.2;
+    animation: referral-doodle-plus-travel 24s ease-in-out 1s infinite;
+}
+
+.account-layout .referral-doodle--dots {
+    top: 72%;
+    left: 78%;
+    right: auto;
+    width: 58px;
+    color: var(--referral-doodle-pink);
+    stroke-width: 3;
+    animation: referral-doodle-rings-travel 25s ease-in-out 0.7s infinite;
+}
+
+.account-layout .referral-doodle--swirl {
+    top: 22%;
+    left: 47%;
+    right: auto;
+    width: 36px;
+    color: var(--referral-doodle-purple);
+    stroke-width: 2.5;
+    stroke-dasharray: 32 8;
+    animation: referral-doodle-swirl-travel 26s ease-in-out 1.7s infinite;
+}
+
+.account-layout .referral-doodle--swirl path {
+    stroke-dasharray: 32 8;
+    animation: referral-doodle-draw 24s linear infinite;
+}
+
+.account-layout .referral-doodle--pink-spark {
+    top: 82%;
+    left: 47%;
+    right: auto;
+    width: 22px;
+    color: var(--referral-doodle-pink);
+    animation: referral-doodle-spark-travel 23s ease-in-out 1.2s infinite;
+}
+
+.account-layout .referral-doodle--blue-x {
+    top: 16%;
+    left: 70%;
+    right: auto;
+    width: 22px;
+    color: var(--referral-doodle-blue);
+    stroke-width: 3.2;
+    animation: referral-doodle-x-travel 24s ease-in-out 1.5s infinite;
+}
+
+.account-layout .referral-doodle--amber-star {
+    top: 50%;
+    left: 17%;
+    right: auto;
+    width: 20px;
+    color: var(--referral-doodle-amber);
+    animation: referral-doodle-amber-travel 21s ease-in-out 2.3s infinite;
+}
+
+.account-layout .referral-doodle--teal-dots {
+    top: 45%;
+    left: 65%;
+    right: auto;
+    width: 44px;
+    color: var(--referral-doodle-teal);
+    animation: referral-doodle-teal-travel 23s ease-in-out 0.5s infinite;
+}
+
+.account-layout .referral-doodle--teal-dots circle,
+.account-layout .referral-doodle--blue-dots circle {
+    fill: currentColor;
+    stroke: none;
+}
+
+.account-layout .referral-doodle--pink-plus {
+    top: 55%;
+    left: 64%;
+    right: auto;
+    width: 16px;
+    color: var(--referral-doodle-pink);
+    stroke-width: 3;
+    animation: referral-doodle-pink-plus-travel 25s ease-in-out 0.2s infinite;
+}
+
+.account-layout .referral-doodle--purple-star {
+    top: 62%;
+    left: 62%;
+    right: auto;
+    width: 17px;
+    color: var(--referral-doodle-purple);
+    animation: referral-doodle-purple-travel 26s ease-in-out 1.8s infinite;
+}
+
+.account-layout .referral-doodle--blue-dots {
+    top: 45%;
+    left: 38%;
+    right: auto;
+    width: 38px;
+    color: var(--referral-doodle-blue);
+    animation: referral-doodle-blue-dots-travel 23s ease-in-out 2s infinite;
+}
+
+.account-layout .referral-content,
+.account-layout .referral-card > .profile-button-primary {
+    position: relative;
+    z-index: 1;
+}
+
+.account-layout .referral-eyebrow,
+.account-layout .referral-content code {
+    position: relative;
+    z-index: 1;
+}
+
+@keyframes referral-doodle-draw {
+    to { stroke-dashoffset: -80; }
+}
+
+@keyframes referral-doodle-star-sweep {
+    0% { left: 8%; top: 18%; transform: rotate(-3deg) scale(0.99); opacity: 0.84; }
+    20% { left: 15%; top: 16%; transform: rotate(1deg) scale(1.02); opacity: 0.92; }
+    40% { left: 38%; top: 10%; transform: rotate(3deg) scale(1); opacity: 0.86; }
+    60% { left: 70%; top: 18%; transform: rotate(6deg) scale(1.02); opacity: 0.93; }
+    80% { left: 84%; top: 76%; transform: rotate(9deg) scale(0.99); opacity: 0.86; }
+    100% { left: 8%; top: 18%; transform: rotate(-3deg) scale(0.99); opacity: 0.84; }
+}
+
+@keyframes referral-doodle-plus-travel {
+    0% { left: 25%; top: 76%; transform: rotate(0); opacity: 0.84; }
+    25% { left: 12%; top: 24%; transform: rotate(3deg); opacity: 0.92; }
+    50% { left: 44%; top: 12%; transform: rotate(7deg); opacity: 0.86; }
+    75% { left: 73%; top: 76%; transform: rotate(11deg); opacity: 0.93; }
+    100% { left: 25%; top: 76%; transform: rotate(0); opacity: 0.84; }
+}
+
+@keyframes referral-doodle-rings-travel {
+    0% { left: 78%; top: 72%; transform: rotate(0) scale(0.99); opacity: 0.84; }
+    20% { left: 61%; top: 66%; transform: rotate(3deg) scale(1.02); opacity: 0.92; }
+    40% { left: 52%; top: 34%; transform: rotate(-2deg) scale(1.03); opacity: 0.87; }
+    60% { left: 82%; top: 16%; transform: rotate(3deg) scale(0.99); opacity: 0.93; }
+    80% { left: 61%; top: 36%; transform: rotate(5deg) scale(1.02); opacity: 0.88; }
+    90% { left: 57%; top: 70%; transform: rotate(6deg) scale(1.01); opacity: 0.92; }
+    96% { left: 82%; top: 78%; transform: rotate(2deg) scale(0.99); opacity: 0.86; }
+    100% { left: 78%; top: 72%; transform: rotate(0) scale(0.99); opacity: 0.84; }
+}
+
+@keyframes referral-doodle-swirl-travel {
+    0% { left: 47%; top: 22%; transform: rotate(-4deg); }
+    25% { left: 26%; top: 17%; transform: rotate(-2deg); }
+    50% { left: 56%; top: 10%; transform: rotate(2deg); }
+    75% { left: 66%; top: 72%; transform: rotate(6deg); }
+    100% { left: 47%; top: 22%; transform: rotate(-4deg); }
+}
+
+@keyframes referral-doodle-spark-travel {
+    0% { left: 47%; top: 82%; transform: rotate(0) scale(0.98); opacity: 0.82; }
+    25% { left: 12%; top: 74%; transform: rotate(3deg) scale(1.03); opacity: 0.92; }
+    50% { left: 22%; top: 16%; transform: rotate(-3deg) scale(0.99); opacity: 0.84; }
+    75% { left: 64%; top: 12%; transform: rotate(4deg) scale(1.03); opacity: 0.93; }
+    100% { left: 47%; top: 82%; transform: rotate(0) scale(0.98); opacity: 0.82; }
+}
+
+@keyframes referral-doodle-x-travel {
+    0% { left: 70%; top: 16%; transform: rotate(0); }
+    25% { left: 52%; top: 12%; transform: rotate(4deg); }
+    50% { left: 42%; top: 80%; transform: rotate(-4deg); }
+    75% { left: 25%; top: 18%; transform: rotate(5deg); }
+    100% { left: 70%; top: 16%; transform: rotate(0); }
+}
+
+@keyframes referral-doodle-amber-travel {
+    0% { left: 17%; top: 50%; transform: rotate(0) scale(0.99); opacity: 0.85; }
+    25% { left: 42%; top: 16%; transform: rotate(4deg) scale(1.03); opacity: 0.93; }
+    50% { left: 14%; top: 78%; transform: rotate(-3deg) scale(0.99); opacity: 0.82; }
+    75% { left: 61%; top: 72%; transform: rotate(5deg) scale(1.03); opacity: 0.93; }
+    100% { left: 17%; top: 50%; transform: rotate(0) scale(0.99); opacity: 0.85; }
+}
+
+@keyframes referral-doodle-teal-travel {
+    0% { left: 65%; top: 45%; transform: rotate(0) scale(0.99); opacity: 0.84; }
+    25% { left: 78%; top: 14%; transform: rotate(3deg) scale(1.03); opacity: 0.93; }
+    40% { left: 63%; top: 40%; transform: rotate(-2deg) scale(0.99); opacity: 0.85; }
+    55% { left: 60%; top: 72%; transform: rotate(2deg) scale(1.02); opacity: 0.9; }
+    70% { left: 48%; top: 82%; transform: rotate(4deg) scale(1.03); opacity: 0.93; }
+    85% { left: 74%; top: 72%; transform: rotate(2deg) scale(1.01); opacity: 0.88; }
+    100% { left: 65%; top: 45%; transform: rotate(0) scale(0.99); opacity: 0.84; }
+}
+
+@keyframes referral-doodle-pink-plus-travel {
+    0% { left: 64%; top: 55%; transform: rotate(42deg); }
+    10% { left: 64%; top: 70%; transform: rotate(45deg); }
+    25% { left: 70%; top: 79%; transform: rotate(49deg); }
+    40% { left: 55%; top: 75%; transform: rotate(43deg); }
+    55% { left: 42%; top: 34%; transform: rotate(40deg); }
+    65% { left: 60%; top: 16%; transform: rotate(47deg); }
+    75% { left: 72%; top: 14%; transform: rotate(50deg); }
+    85% { left: 55%; top: 16%; transform: rotate(44deg); }
+    100% { left: 64%; top: 55%; transform: rotate(42deg); }
+}
+
+@keyframes referral-doodle-purple-travel {
+    0% { left: 62%; top: 62%; transform: rotate(0) scale(0.99); opacity: 0.82; }
+    25% { left: 44%; top: 15%; transform: rotate(3deg) scale(1.03); opacity: 0.93; }
+    50% { left: 78%; top: 12%; transform: rotate(-3deg) scale(0.99); opacity: 0.85; }
+    75% { left: 50%; top: 82%; transform: rotate(4deg) scale(1.03); opacity: 0.93; }
+    100% { left: 62%; top: 62%; transform: rotate(0) scale(0.99); opacity: 0.82; }
+}
+
+@keyframes referral-doodle-blue-dots-travel {
+    0% { left: 38%; top: 45%; transform: rotate(0) scale(0.99); opacity: 0.84; }
+    25% { left: 20%; top: 82%; transform: rotate(3deg) scale(1.03); opacity: 0.92; }
+    50% { left: 18%; top: 18%; transform: rotate(-3deg) scale(0.99); opacity: 0.84; }
+    75% { left: 57%; top: 14%; transform: rotate(4deg) scale(1.03); opacity: 0.93; }
+    100% { left: 38%; top: 45%; transform: rotate(0) scale(0.99); opacity: 0.84; }
+}
+
+html.light .account-layout {
+    --referral-doodle-purple: #d0baff;
+    --referral-doodle-pink: #ffa8c9;
+    --referral-doodle-amber: #ffd778;
+    --referral-doodle-teal: #84ead8;
+    --referral-doodle-blue: #91cfff;
+}
+
+html.dark .account-layout {
+    --referral-doodle-purple: #7857d9;
+    --referral-doodle-pink: #d94d91;
+    --referral-doodle-amber: #a76d00;
+    --referral-doodle-teal: #148b7d;
+    --referral-doodle-blue: #267fba;
+}
+
+html.light .account-layout .performance-card {
+    border-color: #e5d9bb;
+}
+
+html.light .account-layout .performance-icon {
+    border-color: color-mix(in srgb, #9a741f 32%, var(--color-border));
+    color: #9a741f;
+}
+
+html.light .account-layout .performance-label {
+    color: #927027;
+}
+
+html.light .account-layout .performance-card strong {
+    color: #111116;
+}
+
+@media (min-width: 851px) {
+    .account-layout .account-page {
+        display: block;
+        padding-block: clamp(22px, 2.5vh, 28px);
+    }
+
+    .account-layout .account-content {
+        display: grid;
+        flex: none;
+        align-content: start;
+        gap: clamp(24px, 3vh, 34px);
+    }
+
+    .account-layout .profile-summary {
+        display: flex;
+        min-height: 260px;
+        flex-direction: column;
+        padding: 28px clamp(24px, 3vw, 36px);
+    }
+
+    .account-layout .profile-summary .account-card-heading {
+        padding-bottom: 16px;
+    }
+
+    .account-layout .profile-avatar-wrap { margin-top: 8px; }
+
+    .account-layout .profile-details {
+        grid-template-columns: 88px minmax(0, 1fr);
+        flex: 1;
+        align-items: center;
+        gap: 20px;
+        padding-top: 16px;
+    }
+
+    .account-layout .profile-fields {
+        height: 100%;
+        grid-template-rows: repeat(3, minmax(0, 1fr));
+    }
+
+    .account-layout .profile-fields > div {
+        padding: 8px 0 12px;
+    }
+
+    .account-layout .referral-card {
+        margin-block: 0;
+        border-radius: var(--radius-md);
+    }
+
+    .account-layout .performance-section { margin-top: 0; }
+}
+
+@media (max-width: 850px) {
+    .account-layout .profile-summary {
+        min-height: 232px;
+        padding: 24px;
+    }
+
+    .account-layout .profile-details { gap: 16px; padding-top: 16px; }
+
+    .account-layout .referral-doodle--pink-spark,
+    .account-layout .referral-doodle--blue-x,
+    .account-layout .referral-doodle--amber-star,
+    .account-layout .referral-doodle--teal-dots,
+    .account-layout .referral-doodle--pink-plus,
+    .account-layout .referral-doodle--purple-star,
+    .account-layout .referral-doodle--blue-dots { display: none; }
+
+    .account-layout .referral-doodle--star { top: 18%; left: 8%; right: auto; width: 19px; }
+    .account-layout .referral-doodle--plus { top: 76%; left: 25%; right: auto; width: 16px; }
+    .account-layout .referral-doodle--dots { top: 72%; left: 82%; right: auto; bottom: auto; width: 40px; }
+    .account-layout .referral-doodle--swirl { top: 22%; left: 47%; right: auto; bottom: auto; width: 26px; }
+
+    .account-layout .referral-content {
+        max-width: calc(100% - 84px);
+    }
+}
+
+@media (max-width: 600px) {
+    .account-layout .profile-summary { min-height: 0; padding: 17px; }
+    .account-layout .profile-details { gap: 10px; padding-top: 12px; }
+
+    .account-layout .referral-doodle--star { animation-name: referral-doodle-star-mobile; }
+    .account-layout .referral-doodle--dots { animation-name: referral-doodle-rings-mobile; }
+
+    .account-layout .referral-doodle--star { top: 18%; left: 8%; right: auto; width: 15px; }
+    .account-layout .referral-doodle--plus,
+    .account-layout .referral-doodle--swirl { display: none; }
+    .account-layout .referral-doodle--dots { top: 72%; left: 82%; right: auto; bottom: auto; width: 30px; }
+}
+
+@keyframes referral-doodle-star-mobile {
+    0% { left: 8%; top: 18%; transform: rotate(-3deg) scale(0.99); opacity: 0.84; }
+    25% { left: 16%; top: 72%; transform: rotate(2deg) scale(1.02); opacity: 0.92; }
+    50% { left: 42%; top: 82%; transform: rotate(-2deg) scale(0.99); opacity: 0.86; }
+    75% { left: 68%; top: 74%; transform: rotate(4deg) scale(1.02); opacity: 0.93; }
+    100% { left: 8%; top: 18%; transform: rotate(-3deg) scale(0.99); opacity: 0.84; }
+}
+
+@keyframes referral-doodle-rings-mobile {
+    0% { left: 82%; top: 72%; transform: rotate(0) scale(0.99); opacity: 0.84; }
+    20% { left: 76%; top: 68%; transform: rotate(3deg) scale(1.02); opacity: 0.92; }
+    40% { left: 58%; top: 52%; transform: rotate(-2deg) scale(1.03); opacity: 0.87; }
+    60% { left: 54%; top: 72%; transform: rotate(2deg) scale(0.99); opacity: 0.92; }
+    80% { left: 90%; top: 82%; transform: rotate(5deg) scale(1.02); opacity: 0.88; }
+    100% { left: 82%; top: 72%; transform: rotate(0) scale(0.99); opacity: 0.84; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .account-layout .referral-doodle,
+    .account-layout .referral-doodle-layer * {
+        animation: none !important;
+    }
+}
+
+.account-layout .profile-avatar-wrap {
+    align-self: start;
+    margin-top: 6px;
+}
+
+@media (min-width: 851px) {
+    .account-layout .profile-details { grid-template-columns: 112px minmax(0, 1fr); }
+    .account-layout .profile-avatar-wrap,
+    .account-layout .profile-avatar { width: 96px; height: 96px; }
+}
+
+@media (min-width: 601px) and (max-width: 850px) {
+    .account-layout .profile-details { grid-template-columns: 96px minmax(0, 1fr); }
+    .account-layout .profile-avatar-wrap,
+    .account-layout .profile-avatar { width: 84px; height: 84px; }
+}
+
+@media (max-width: 600px) {
+    .account-layout .profile-details { grid-template-columns: 78px minmax(0, 1fr); }
+    .account-layout .profile-avatar-wrap,
+    .account-layout .profile-avatar { width: 68px; height: 68px; }
+
+    .account-layout .referral-doodle--star { top: 18%; left: 8%; right: auto; width: 15px; }
+    .account-layout .referral-doodle--plus,
+    .account-layout .referral-doodle--swirl { display: none; }
+    .account-layout .referral-doodle--dots { top: 72%; left: 82%; right: auto; bottom: auto; width: 30px; }
+}
+
+.account-layout .profile-summary .icon-action svg {
+    width: 14px;
+    height: 14px;
+}
+
+.account-layout .profile-fields > div:nth-child(1) dd { font-size: 0.84rem; }
+.account-layout .profile-fields > div:nth-child(2) dd { font-size: 0.82rem; }
+
+@media (max-width: 600px) {
+    .account-layout .profile-fields > div:nth-child(1) dd { font-size: 0.82rem; }
+    .account-layout .profile-fields > div:nth-child(2) dd { font-size: 0.8rem; }
+}
+
+/* Standalone Edit Profile page. All selectors stay scoped to this view. */
+.edit-profile-body { background: color-mix(in srgb, var(--color-bg) 94%, #f2e7d4); }
+.edit-profile-page { position: relative; isolation: isolate; display: flex; min-height: 100dvh; flex-direction: column; align-items: center; padding: 32px 20px 44px; overflow: hidden; }
+.edit-profile-toast { position: fixed; z-index: 5; top: 18px; left: 50%; display: flex; width: max-content; max-width: calc(100vw - 32px); align-items: center; gap: 9px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--color-success) 35%, var(--color-border)); border-radius: 12px; background: var(--color-card); padding: 11px 16px; box-shadow: 0 8px 24px var(--color-shadow-card); color: var(--color-text-primary); font-size: 0.84rem; }
+.edit-profile-toast[hidden] { display: none; }
+.edit-profile-toast svg { width: 18px; height: 18px; flex: none; color: var(--color-success); }
+.edit-profile-header { z-index: 1; display: grid; width: min(100%, 920px); min-height: 40px; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.edit-profile-header h1 { color: var(--color-text-primary); font: 700 1.4rem/1.3 var(--font-display); text-align: center; }
+.edit-profile-back { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--color-border); border-radius: 50%; background: var(--color-card); box-shadow: 0 3px 10px var(--color-shadow-card); color: var(--color-text-primary); text-decoration: none; transition: transform var(--transition-fast), box-shadow var(--transition-fast); }
+.edit-profile-back:hover { transform: translateX(-2px); box-shadow: 0 5px 14px var(--color-shadow-card); }
+.edit-profile-back svg { width: 17px; height: 17px; }
+.edit-profile-card { z-index: 1; display: grid; width: min(557px, 100%); min-height: 364px; align-content: start; gap: 18px; margin-top: 48px; padding: 24px 28px 16px; border: 1px solid color-mix(in srgb, var(--color-border) 78%, #dfd2bb); border-radius: 19px; background: color-mix(in srgb, var(--color-card) 95%, #f3eadb); box-shadow: 0 12px 30px var(--color-shadow-card); }
+.edit-profile-card-heading { display: flex; min-height: 40px; align-items: center; gap: 11px; border-bottom: 1px solid var(--color-border); padding-bottom: 13px; }
+.edit-profile-card-heading > svg { width: 22px; height: 22px; color: var(--color-accent); stroke-width: 1.8; }
+.edit-profile-card-heading h2 { color: var(--color-text-primary); font: 600 1.02rem/1.3 var(--font-display); }
+.edit-profile-fields { display: grid; gap: 13px; }
+.edit-profile-field { display: grid; min-width: 0; gap: 6px; color: var(--color-text-primary); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.075em; }
+.edit-profile-field input, .edit-profile-password { display: block; width: 100%; height: 44px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-input-bg); padding: 0 13px; color: var(--color-text-primary); font: 400 0.88rem var(--font-sans); letter-spacing: normal; }
+.edit-profile-input-wrap { position: relative; display: block; }
+.edit-profile-input-wrap input { padding-right: 44px; }
+.edit-profile-input-wrap > svg { position: absolute; top: 50%; right: 13px; width: 17px; height: 17px; transform: translateY(-50%); color: var(--color-text-secondary); stroke-width: 1.6; pointer-events: none; }
+.edit-profile-field input:focus { border-color: var(--color-border-focus); outline: 0; box-shadow: 0 0 0 3px var(--color-shadow); }
+.edit-profile-field input[aria-invalid="true"] { border-color: var(--color-error); }
+.edit-profile-password { position: relative; display: flex; align-items: center; padding-right: 44px; }
+.edit-profile-password > span { color: var(--color-text-secondary); font-size: 0.9rem; }
+.edit-profile-pencil { position: absolute; top: 50%; right: 7px; display: grid; width: 28px; height: 28px; place-items: center; transform: translateY(-50%); border: 0; border-radius: 50%; background: var(--color-accent-soft); color: var(--color-accent); cursor: pointer; transition: transform var(--transition-fast), background-color var(--transition-fast); }
+.edit-profile-pencil:hover { transform: translateY(calc(-50% - 1px)); background: color-mix(in srgb, var(--color-accent-soft) 70%, var(--color-accent)); }
+.edit-profile-pencil svg { width: 14px; height: 14px; }
+.edit-profile-card .preview-message { min-height: 1.2em; margin-top: -13px; font-size: 0.72rem; }
+.edit-profile-actions { z-index: 1; display: flex; justify-content: center; gap: 10px; margin-top: 29px; }
+.edit-profile-cancel, .edit-profile-save { display: inline-flex; height: 39px; align-items: center; justify-content: center; border-radius: 999px; font: 600 0.81rem var(--font-sans); text-decoration: none; transition: background-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast); }
+.edit-profile-cancel { width: 92px; border: 1px solid color-mix(in srgb, var(--color-border) 65%, #b8a78b); background: transparent; color: var(--color-text-primary); }
+.edit-profile-cancel:hover { background: var(--color-bg-secondary); }
+.edit-profile-save { width: 94px; gap: 8px; border: 0; background: var(--color-accent); box-shadow: 0 5px 12px var(--color-shadow); color: #fff; cursor: pointer; }
+.edit-profile-save:hover { transform: translateY(-1px); background: var(--color-accent-hover); box-shadow: 0 7px 16px var(--color-shadow); }
+.edit-profile-save:disabled { cursor: wait; opacity: 0.75; }
+.edit-profile-decorations { position: absolute; z-index: 0; inset: 0; overflow: hidden; pointer-events: none; color: color-mix(in srgb, var(--color-accent) 20%, transparent); }
+.edit-profile-hexagon { position: absolute; top: 22%; left: max(calc((100% - 720px) / 2 - 100px), 4%); width: 62px; height: 70px; border: 1px solid currentColor; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); opacity: 0.48; }
+.edit-profile-top-circle { position: absolute; top: max(104px, calc((100dvh - 470px) / 2)); right: max(calc((100% - 557px) / 2 - 12px), 8%); width: 55px; height: 55px; border: 1px dashed currentColor; border-radius: 50%; opacity: 0.45; }
+.edit-profile-diamond { position: absolute; top: 59%; right: max(calc((100% - 720px) / 2 - 92px), 5%); display: grid; width: 65px; height: 65px; place-items: center; border: 1px solid currentColor; border-radius: 12px; opacity: 0.45; transform: rotate(45deg); }
+.edit-profile-diamond i { width: 18px; height: 18px; border: 1px dashed currentColor; border-radius: 50%; }
+@media (max-width: 600px) {
+    .edit-profile-page { padding: 20px 16px 32px; }
+    .edit-profile-header { min-height: 38px; }
+    .edit-profile-header h1 { font-size: 1.2rem; }
+    .edit-profile-back { width: 36px; height: 36px; }
+    .edit-profile-card { min-height: 0; gap: 17px; margin-top: 38px; padding: 21px 19px 14px; }
+    .edit-profile-fields { gap: 12px; }
+    .edit-profile-actions { margin-top: 23px; }
+    .edit-profile-hexagon { top: 20%; left: -20px; width: 48px; height: 55px; }
+    .edit-profile-top-circle { top: 104px; right: 8px; width: 42px; height: 42px; }
+    .edit-profile-diamond { top: 64%; right: -24px; width: 52px; height: 52px; }
 }

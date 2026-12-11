@@ -2,98 +2,60 @@
 <html lang="en">
     <% const profileData = typeof profile !== 'undefined' && profile ? profile : {}; %>
     <head>
-        <%- include('../../../partials/shared/head', { pageTitle: 'Edit Profile', metaDescription: 'Edit your Quizzo profile.', styles: ['/css/pages/home.css', '/css/pages/profile.css'] }) %>
+        <%- include('../../../partials/shared/head', { pageTitle: 'Edit Profile', metaDescription: 'Edit your Quizzo profile.', styles: ['/css/pages/profile.css'] }) %>
     </head>
-    <body class="quizzo-body">
-        <div class="home-shell">
-            <%- include('../../../partials/shared/header', { currentPath }) %>
-            <main class="profile-form-page">
-                <a class="profile-back-link" href="/profile"
-                    ><i data-lucide="arrow-left"></i>Back to profile</a
-                >
-                <header class="profile-page-heading">
-                    <span class="profile-kicker">ACCOUNT SETTINGS</span>
-                    <h1>Edit Profile</h1>
-                    <p>Update your account information.</p>
-                </header>
-                <form class="account-card profile-edit-card" data-profile-form novalidate>
-                    <div class="form-card-title">
-                        <span class="form-card-icon"><i data-lucide="contact-round"></i></span>
-                        <div>
-                            <h2>Basic Information</h2>
-                            <p>Update the name shown on your account.</p>
+    <body class="quizzo-body edit-profile-body">
+        <main class="edit-profile-page">
+            <p class="edit-profile-toast" data-profile-success role="status" aria-live="polite" hidden>
+                <i data-lucide="circle-check" aria-hidden="true"></i>
+                <span></span>
+            </p>
+            <div class="edit-profile-decorations" aria-hidden="true">
+                <span class="edit-profile-hexagon"></span>
+                <span class="edit-profile-top-circle"></span>
+                <span class="edit-profile-diamond"><i></i></span>
+            </div>
+            <header class="edit-profile-header">
+                <a class="edit-profile-back" href="/profile" aria-label="Back to profile"><i data-lucide="arrow-left"></i></a>
+                <h1>Edit Profile</h1>
+                <span aria-hidden="true"></span>
+            </header>
+            <form id="edit-profile-form" class="edit-profile-card" data-profile-form novalidate>
+                <div class="edit-profile-card-heading">
+                    <i data-lucide="book-user" aria-hidden="true"></i>
+                    <h2>Basic Information</h2>
+                </div>
+                <div class="edit-profile-fields">
+                    <label class="edit-profile-field" for="profile-name">
+                        <span>NAME</span>
+                        <span class="edit-profile-input-wrap">
+                            <input id="profile-name" name="name" type="text" value="<%= profileData.name || '' %>" autocomplete="name" required minlength="3" maxlength="50" aria-describedby="profile-name-error" />
+                            <i data-lucide="user-round" aria-hidden="true"></i>
+                        </span>
+                        <small class="field-error" id="profile-name-error" data-error-for="name" role="alert" hidden></small>
+                    </label>
+                    <div class="edit-profile-field">
+                        <label for="profile-email">EMAIL</label>
+                        <span class="edit-profile-input-wrap">
+                            <input class="edit-profile-email" id="profile-email" name="email" type="email" value="<%= profileData.email || '' %>" autocomplete="email" inputmode="email" />
+                            <button class="edit-profile-pencil" type="button" data-focus-email aria-label="Focus email address"><i data-lucide="pencil" aria-hidden="true"></i></button>
+                        </span>
+                    </div>
+                    <div class="edit-profile-field">
+                        <span>PASSWORD</span>
+                        <div class="edit-profile-password" aria-label="Password hidden">
+                            <span aria-hidden="true">• • • • • • • •</span>
+                            <a class="edit-profile-pencil" href="/profile/change-password" aria-label="Change password"><i data-lucide="pencil" aria-hidden="true"></i></a>
                         </div>
                     </div>
-                    <div class="edit-avatar">
-                        <div class="profile-avatar">
-                            <% if (profileData.profilePicture) { %>
-                            <img class="profile-avatar-image" src="<%= profileData.profilePicture %>" alt="Profile picture" />
-                            <% } else { %><i data-lucide="user-round"></i><% } %>
-                        </div>
-                        <button
-                            type="button"
-                            class="avatar-edit-button"
-                            aria-label="Edit profile picture"
-                            title="Image upload is not available"
-                        >
-                            <i data-lucide="camera"></i>
-                        </button>
-                    </div>
-                    <div class="profile-form-fields">
-                        <label class="profile-field"
-                            ><span>Name</span
-                            ><input
-                                name="name"
-                                type="text"
-                                value="<%= profileData.name || '' %>"
-                                autocomplete="name"
-                                required
-                                minlength="3"
-                                maxlength="50"
-                                aria-describedby="profile-name-error" /><small
-                                class="field-error"
-                                id="profile-name-error"
-                                data-error-for="name"
-                                role="alert"
-                                hidden
-                            ></small
-                        ></label>
-                        <label class="profile-field"
-                            ><span>Email</span
-                            ><input
-                                name="email"
-                                type="email"
-                                value="<%= profileData.email || '' %>"
-                                autocomplete="email"
-                                readonly
-                                aria-describedby="profile-email-hint" /><small
-                                class="field-hint"
-                                id="profile-email-hint"
-                            >Verified email addresses cannot be changed here.</small
-                        ></label>
-                        <div class="profile-field">
-                            <span>Password</span>
-                            <div class="masked-password">
-                                •••••••• <a href="/profile/change-password">Change password</a>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="profile-form-actions">
-                        <a class="profile-button-secondary" href="/profile">Cancel</a
-                        ><button class="profile-button-primary" type="submit">
-                            <i data-lucide="check"></i>Save Changes
-                        </button>
-                    </div>
-                    <p
-                        class="preview-message"
-                        role="status"
-                        aria-live="polite"
-                        data-form-message
-                    ></p>
-                </form>
-            </main>
-            <%- include('../../../partials/shared/footer') %>
-        </div>
-        <%- include('../../../partials/shared/scripts', { scripts: ['/js/shared/navbar.js', '/js/pages/profile.js'] }) %>
+                </div>
+                <p class="preview-message" role="status" aria-live="polite" data-form-message></p>
+            </form>
+            <div class="edit-profile-actions">
+                <a class="edit-profile-cancel" href="/profile">Cancel</a>
+                <button class="edit-profile-save" type="submit" form="edit-profile-form">Save</button>
+            </div>
+        </main>
+        <%- include('../../../partials/shared/scripts', { scripts: ['/js/pages/profile.js'] }) %>
     </body>
 </html>

@@ -7,7 +7,7 @@ import Otp from "../models/otp.js";
 
 import generateOtp from "../utils/otpGenerator.js";
 import sendOtpEmail from "../utils/emailSender.js";
-import { createReferralCodeCandidate } from "./referralCode.js";
+import { allocateUniqueReferralCode } from "./referralCode.js";
 
 const OTP_EXPIRY_MINUTES = 5;
 const OTP_RESEND_COOLDOWN_MS = 45 * 1000;
@@ -561,12 +561,7 @@ const verifyEmailOtp = async (email, submittedOtp) => {
 
             let referralCode = pendingUser.referralCode;
             if (!referralCode) {
-                for (let codeAttempt = 0; codeAttempt < 20; codeAttempt += 1) {
-                    const candidate = createReferralCodeCandidate();
-                    const collision = await User.exists({ referralCode: candidate }).session(session);
-                    if (!collision) { referralCode = candidate; break; }
-                }
-                if (!referralCode) throw new Error("REFERRAL_CODE_ALLOCATION_FAILED");
+                referralCode = await allocateUniqueReferralCode({ session });
             }
 
             // Activate the account and persist its personal code together.
