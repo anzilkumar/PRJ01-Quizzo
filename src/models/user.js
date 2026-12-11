@@ -61,13 +61,6 @@ const userSchema = new mongoose.Schema(
             default: null,
         },
 
-        registrationReferralCode: {
-            type: String,
-            trim: true,
-            uppercase: true,
-            immutable: true,
-        },
-
         walletBalance: {
             type: Number,
             default: 0,

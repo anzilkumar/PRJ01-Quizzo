@@ -5,6 +5,7 @@ import { validateSignup } from "../validators/signupValidation.js";
 import { cancelOtp, createEmailVerificationOtp, ensureEmailVerificationOtp, getOtpState, resendOtp, verifyEmailOtp, } from "../services/otp.js";
 import { AUTH_COOKIE_NAME, createAuthToken, getAuthCookieMaxAge, getAuthCookieOptions } from "../utils/authToken.js";
 import { ensurePersonalReferralCode } from "../services/referralCode.js";
+import { updateUserLastLogin } from "../services/userAuth.js";
 
 const getEmailOtpFlowCookie = (email) => `quizzo_email_otp_${createHash("sha256").update(typeof email === "string" ? email.trim().toLowerCase() : "").digest("hex").slice(0, 16)}`;
 const otpFlowCookieOptions = () => ({
@@ -79,6 +80,7 @@ const postLogin = async (req, res) => {
             return sendLoginError(403, "This account is not eligible to sign in.", email);
         }
 
+        await updateUserLastLogin(user._id);
         res.cookie(AUTH_COOKIE_NAME, createAuthToken(user), {
             ...getAuthCookieOptions(),
             maxAge: getAuthCookieMaxAge(),
@@ -123,7 +125,6 @@ const postSignup = async (req, res) => {
             name: values.name,
             email: values.email,
             password: hashedPassword,
-            registrationReferralCode: values.referralCode,
         });
         // 5. Generate and send verification OTP
         try {
@@ -232,6 +233,7 @@ const postVerifyEmail = async (req, res) => {
             });
         }
 
+        await updateUserLastLogin(user._id);
         res.cookie(AUTH_COOKIE_NAME, createAuthToken(user), {
             ...getAuthCookieOptions(),
             maxAge: getAuthCookieMaxAge(),

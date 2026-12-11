@@ -270,7 +270,7 @@ form?.addEventListener("submit", async (event) => {
         } catch {
             // The verification succeeded; navigation should still continue.
         }
-        window.setTimeout(() => window.location.assign("/home"), 700);
+        window.setTimeout(() => window.location.replace("/home"), 700);
     } catch (error) {
         showMessage(
             error instanceof TypeError
