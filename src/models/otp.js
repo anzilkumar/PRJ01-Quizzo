@@ -109,14 +109,7 @@ otpSchema.pre("validate", function () {
 });
 
 otpSchema.index({ cleanupAt: 1 }, { expireAfterSeconds: 0 });
-otpSchema.index(
-    { email: 1, purpose: 1 },
-    {
-        unique: true,
-        partialFilterExpression: { isUsed: false },
-        name: "one_unused_otp_per_email_purpose",
-    },
-);
+otpSchema.index({ email: 1, purpose: 1 }, { unique: true, partialFilterExpression: { isUsed: false }, name: "one_unused_otp_per_email_purpose" });
 otpSchema.index({ userId: 1, operationId: 1, purpose: 1, isUsed: 1 });
 
 const Otp = mongoose.model("Otp", otpSchema);

@@ -2,6 +2,7 @@ import { OAuth2Client } from "google-auth-library";
 
 import AuthProvider from "../models/authProvider.js";
 import User from "../models/user.js";
+
 import { ensurePersonalReferralCode } from "./referralCode.js";
 
 export const GOOGLE_STATE_COOKIE = "quizzo_google_state";

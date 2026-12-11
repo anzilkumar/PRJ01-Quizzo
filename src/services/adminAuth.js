@@ -1,5 +1,7 @@
 import bcrypt from "bcrypt";
+
 import Admin from "../models/admin.js";
+
 import { validateEmail } from "../validators/signupValidation.js";
 
 const parseAdminAccounts = () => {

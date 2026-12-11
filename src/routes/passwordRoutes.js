@@ -1,7 +1,8 @@
 import { Router } from "express";
 
-import passwordController from "../controllers/passwordController.js";
 import { noStore } from "../middlewares/requireUser.js";
+
+import passwordController from "../controllers/passwordController.js";
 
 const router = Router();
 

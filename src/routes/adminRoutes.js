@@ -7,7 +7,7 @@ const router = Router();
 
 router.get("/", redirectAuthenticatedAdmin, adminController.login);
 router.post("/", adminController.postLogin);
-router.post("/login", adminController.postLogin);
+// router.post("/login", adminController.postLogin);
 router.get("/forgot-password", adminController.forgotPassword);
 router.post("/forgot-password", adminController.postForgotPassword);
 router.get("/verify-code", adminController.verifyCode);

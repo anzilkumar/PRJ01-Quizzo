@@ -1,9 +1,10 @@
 import { Router } from "express";
 
+import requireUser, { noStore, redirectAuthenticatedUser } from "../middlewares/requireUser.js";
+
 import authController from "../controllers/authController.js";
 import emailChangeController from "../controllers/emailChangeController.js";
 import googleAuthController from "../controllers/googleAuthController.js";
-import requireUser, { noStore, redirectAuthenticatedUser } from "../middlewares/requireUser.js";
 
 const router = Router();
 
@@ -19,8 +20,10 @@ router.post("/verify-email/resend", noStore, authController.postResendEmailOtp);
 router.post("/verify-email/cancel", noStore, authController.postCancelEmailOtp);
 router.post("/verify-email", authController.postVerifyEmail);
 router.get("/home", requireUser, authController.getHome);
+
 router.get("/contest", requireUser, authController.getContest);
 router.get("/quiz", requireUser, authController.getQuiz);
+
 router.get("/profile", requireUser, authController.getProfile);
 router.get("/profile/edit", requireUser, authController.getEditProfile);
 router.patch("/profile/edit", requireUser, authController.postEditProfile);

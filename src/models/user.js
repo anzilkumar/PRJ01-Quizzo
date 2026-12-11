@@ -113,13 +113,7 @@ const userSchema = new mongoose.Schema(
     { timestamps: true },
 );
 
-userSchema.index(
-    { referralCode: 1 },
-    {
-        unique: true,
-        partialFilterExpression: { referralCode: { $type: "string" } },
-    },
-);
+userSchema.index({ referralCode: 1 }, { unique: true, partialFilterExpression: { referralCode: { $type: "string" } } });
 
 const User = mongoose.model("User", userSchema);
 

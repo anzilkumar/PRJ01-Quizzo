@@ -1,18 +1,15 @@
 import User from "../models/user.js";
 import { createHash } from "node:crypto";
-import {
-    cancelOtp,
-    completeForgotPasswordReset,
-    createForgotPasswordOtp,
-    getOtpState,
-    resendOtp,
-    hasValidForgotPasswordAuthorization,
-    verifyForgotPasswordOtp,
-} from "../services/otp.js";
-import { validateEmail, validatePassword } from "../validators/signupValidation.js";
+
+import { cancelOtp, completeForgotPasswordReset, createForgotPasswordOtp, getOtpState, resendOtp, hasValidForgotPasswordAuthorization, verifyForgotPasswordOtp, } from "../services/otp.js";
+import { validateEmail, validatePassword, } from "../validators/signupValidation.js";
 
 const RESET_COOKIE = "quizzo_password_reset";
-const getOtpFlowCookie = (email) => `quizzo_recovery_otp_${createHash("sha256").update(typeof email === "string" ? email.trim().toLowerCase() : "").digest("hex").slice(0, 16)}`;
+const getOtpFlowCookie = (email) =>
+    `quizzo_recovery_otp_${createHash("sha256")
+        .update(typeof email === "string" ? email.trim().toLowerCase() : "")
+        .digest("hex")
+        .slice(0, 16)}`;
 
 const otpFlowCookieOptions = () => ({
     httpOnly: true,
@@ -45,11 +42,27 @@ const getVerifyCode = (req, res) =>
 const getForgotPasswordOtpState = async (req, res) => {
     const startedAt = Date.now();
     try {
-        const state = await getOtpState(req.query.email, "forgot-password", getCookie(req, getOtpFlowCookie(req.query.email)));
+        const state = await getOtpState(
+            req.query.email,
+            "forgot-password",
+            getCookie(req, getOtpFlowCookie(req.query.email)),
+        );
         const serverTime = Date.now();
-        return res.json({ success: true, state: { ...state, serverTime: new Date(serverTime).toISOString(), serverProcessingMs: serverTime - startedAt } });
+        return res.json({
+            success: true,
+            state: {
+                ...state,
+                serverTime: new Date(serverTime).toISOString(),
+                serverProcessingMs: serverTime - startedAt,
+            },
+        });
     } catch {
-        return res.status(500).json({ success: false, message: "Unable to load verification status." });
+        return res
+            .status(500)
+            .json({
+                success: false,
+                message: "Unable to load verification status.",
+            });
     }
 };
 
@@ -57,21 +70,51 @@ const postResendForgotPasswordOtp = async (req, res) => {
     const startedAt = Date.now();
     try {
         const email = req.body?.email;
-        const result = await resendOtp(email, "forgot-password", getCookie(req, getOtpFlowCookie(email)));
-        if (result.success && result.flowToken) res.cookie(getOtpFlowCookie(email), result.flowToken, otpFlowCookieOptions());
+        const result = await resendOtp(
+            email,
+            "forgot-password",
+            getCookie(req, getOtpFlowCookie(email)),
+        );
+        if (result.success && result.flowToken)
+            res.cookie(
+                getOtpFlowCookie(email),
+                result.flowToken,
+                otpFlowCookieOptions(),
+            );
         const { flowToken, ...response } = result;
         const serverTime = Date.now();
-        return res.status(result.success ? 200 : result.status).json({ ...response, serverTime: new Date(serverTime).toISOString(), serverProcessingMs: serverTime - startedAt });
+        return res
+            .status(result.success ? 200 : result.status)
+            .json({
+                ...response,
+                serverTime: new Date(serverTime).toISOString(),
+                serverProcessingMs: serverTime - startedAt,
+            });
     } catch {
-        return res.status(503).json({ success: false, message: "Unable to send a new recovery code. Your current code remains valid." });
+        return res
+            .status(503)
+            .json({
+                success: false,
+                message:
+                    "Unable to send a new recovery code. Your current code remains valid.",
+            });
     }
 };
 
 const postCancelForgotPasswordOtp = async (req, res) => {
     try {
         const email = req.body?.email;
-        await cancelOtp(email, "forgot-password", getCookie(req, getOtpFlowCookie(email)));
-        res.clearCookie(getOtpFlowCookie(email), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/" });
+        await cancelOtp(
+            email,
+            "forgot-password",
+            getCookie(req, getOtpFlowCookie(email)),
+        );
+        res.clearCookie(getOtpFlowCookie(email), {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "strict",
+            path: "/",
+        });
         return res.json({ success: true });
     } catch {
         return res.status(500).json({ success: false });
@@ -110,9 +153,22 @@ const postForgotPassword = async (req, res) => {
             password: { $exists: true, $ne: null },
         }).select("+password");
 
-        const flowToken = user?.password ? await createForgotPasswordOtp(user) : null;
-        if (flowToken) res.cookie(getOtpFlowCookie(email), flowToken, otpFlowCookieOptions());
-        else res.clearCookie(getOtpFlowCookie(email), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/" });
+        const flowToken = user?.password
+            ? await createForgotPasswordOtp(user)
+            : null;
+        if (flowToken)
+            res.cookie(
+                getOtpFlowCookie(email),
+                flowToken,
+                otpFlowCookieOptions(),
+            );
+        else
+            res.clearCookie(getOtpFlowCookie(email), {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === "production",
+                sameSite: "strict",
+                path: "/",
+            });
         return res.json({
             success: true,
             message:
@@ -146,7 +202,12 @@ const postVerifyCode = async (req, res) => {
             ...resetCookieOptions(),
             maxAge: 10 * 60 * 1000,
         });
-        res.clearCookie(getOtpFlowCookie(email), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/" });
+        res.clearCookie(getOtpFlowCookie(email), {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "strict",
+            path: "/",
+        });
         return res.json({ success: true, redirect: "/change-password" });
     } catch {
         return res.status(500).json({
@@ -201,7 +262,8 @@ const postChangePassword = async (req, res) => {
     } catch {
         return res.status(500).json({
             success: false,
-            message: "Unable to reset your password right now. Please try again.",
+            message:
+                "Unable to reset your password right now. Please try again.",
         });
     }
 };
