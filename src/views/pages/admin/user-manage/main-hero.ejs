@@ -1,30 +1,32 @@
 <%- include('../../../partials/admin/admin-start', { page }) %>
 <div class="users-page">
+    <% const userRows = typeof users !== 'undefined' && Array.isArray(users) ? users : []; %>
+    <% const activeUsers = userRows.filter((user) => user.status === 'active').length; %>
+    <% const suspendedUsers = userRows.filter((user) => user.status === 'suspended').length; %>
     <section class="stat-grid users-stats" aria-label="User statistics">
         <article class="stat-card">
             <div class="stat-top">
                 <span>TOTAL USERS</span><i data-lucide="users-round" aria-hidden="true"></i>
             </div>
-            <strong class="users-stat-value" aria-label="Unavailable">—</strong>
+            <strong class="users-stat-value"><%= userRows.length %></strong>
             <div class="stat-bottom"><span>Growth information unavailable</span></div>
         </article>
         <article class="stat-card">
             <div class="stat-top">
                 <span>ACTIVE USERS</span><i data-lucide="user-round-check" aria-hidden="true"></i>
             </div>
-            <strong class="users-stat-value" aria-label="Unavailable">—</strong>
+            <strong class="users-stat-value"><%= activeUsers %></strong>
             <div class="stat-bottom"><span>Active user percentage unavailable</span></div>
         </article>
         <article class="stat-card">
             <div class="stat-top">
                 <span>SUSPENDED USERS</span><i data-lucide="user-round-x" aria-hidden="true"></i>
             </div>
-            <strong class="users-stat-value" aria-label="Unavailable">—</strong>
+            <strong class="users-stat-value"><%= suspendedUsers %></strong>
             <div class="stat-bottom"><span>Review information unavailable</span></div>
         </article>
     </section>
 
-    <% const userRows = typeof users !== 'undefined' && Array.isArray(users) ? users : []; %>
     <section class="panel table-panel users-table-panel" aria-label="Registered users">
         <div class="table-tools users-table-tools">
             <label class="search-box users-search">
@@ -105,8 +107,8 @@
                                 <span class="users-empty-icon"
                                     ><i data-lucide="users-round" aria-hidden="true"></i
                                 ></span>
-                                <strong>User data is not connected</strong>
-                                <span>Registered users will appear here when the account service is connected.</span>
+                                <strong>No registered users yet</strong>
+                                <span>Users will appear here after they verify their email.</span>
                             </div>
                         </td>
                     </tr>
@@ -116,7 +118,7 @@
         </div>
 
         <div class="table-bottom users-table-bottom">
-            <span><%= userRows.length ? 'User list' : 'User data unavailable' %></span>
+            <span><%= userRows.length ? 'User list' : 'No registered users' %></span>
             <nav class="pagination users-pagination" aria-label="User list pagination">
                 <button class="page-button" type="button" aria-label="Previous page" disabled>
                     <i data-lucide="chevron-left" aria-hidden="true"></i>

@@ -1,5 +1,6 @@
 import bcrypt from "bcrypt";
 import Admin from "../models/admin.js";
+import User from "../models/user.js";
 import { getAdminByEmail, validateEmail } from "../services/adminAuth.js";
 import { completeAdminForgotPasswordReset, createAdminForgotPasswordOtp, getAdminForgotPasswordOtpState, hasValidAdminForgotPasswordAuthorization, resendAdminForgotPasswordOtp, verifyAdminForgotPasswordOtp, } from "../services/otp.js";
 import { validatePassword } from "../validators/signupValidation.js";
@@ -203,8 +204,16 @@ const quizzes = (req, res) =>
         ["Quiz", "Category", "Questions", "Status"],
     );
 
-const users = (req, res) =>
-    res.render("pages/admin/list", {
+const users = async (req, res) => {
+    const registeredUsers = await User.find({
+        isEmailVerified: true,
+        status: { $in: ["active", "suspended", "deactivated"] },
+    })
+        .select("name email status performance")
+        .sort({ createdAt: -1 })
+        .lean();
+
+    return res.render("pages/admin/list", {
         page: {
             title: "Users",
             nav: "users",
@@ -212,8 +221,16 @@ const users = (req, res) =>
             intro: "Manage and monitor registered users.",
             type: "users",
         },
-        users: [],
+        users: registeredUsers.map((user) => ({
+            name: user.name,
+            email: user.email,
+            status: user.status,
+            quizzes: user.performance?.quickQuizzesTaken ?? null,
+            contests: user.performance?.contestsAttempted ?? null,
+            certificates: user.performance?.certificatesEarned ?? null,
+        })),
     });
+};
 
 const competitions = (req, res) =>
     listPage(
