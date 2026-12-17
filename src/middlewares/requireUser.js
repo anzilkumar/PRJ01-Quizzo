@@ -66,6 +66,16 @@ const requireUser = async (req, res, next) => {
     }
 };
 
+export const optionalUser = async (req, res, next) => {
+    try {
+        const user = await getAuthenticatedUser(req, res);
+        if (user) req.user = user;
+        return next();
+    } catch (error) {
+        return next(error);
+    }
+};
+
 export const redirectAuthenticatedUser = async (req, res, next) => {
     res.set("Cache-Control", "no-store");
     try {

@@ -9,6 +9,10 @@ export function normalizeEmail(value) {
         .toLowerCase();
 }
 
+export function normalizeName(value) {
+    return String(value ?? "").replace(/ {2,}/g, " ");
+}
+
 export function validateFullName(value) {
     if (!value) return { valid: false, message: "Full name is required." };
     if (value.trim() !== value)

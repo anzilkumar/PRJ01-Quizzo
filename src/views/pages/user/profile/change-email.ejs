@@ -21,7 +21,7 @@
                 <div class="email-change-layout">
                     <aside class="email-change-progress" aria-label="Email change progress">
                         <ol class="email-change-steps">
-                            <% const stepLabels = ['Verify current email', 'Verify OTP', 'Enter new email', 'Verify OTP']; %>
+                            <% const stepLabels = ['Verify current email', 'Verify current OTP', 'Enter new email', 'Verify new OTP', 'Confirm new email']; %>
                             <% stepLabels.forEach((label, index) => { const step = index + 1; const complete = emailStepIndex > step; const active = emailStepIndex === step; %>
                             <li class="<%= complete ? 'is-complete' : active ? 'is-active' : '' %>" data-email-step="<%= step %>" <%= active ? 'aria-current="step"' : '' %>>
                                 <span class="email-step-number" aria-hidden="true"><%= step %></span><span><%= label %></span>
@@ -31,13 +31,13 @@
                     </aside>
                     <div class="email-change-flow">
                         <section data-email-stage="current-send" <%= initialStep === 'current-send' ? '' : 'hidden' %>>
-                            <span class="profile-kicker">STEP 1 OF 4</span>
+                            <span class="profile-kicker">STEP 1 OF 5</span>
                             <h2>Verify current email</h2>
                             <p>We’ll send a verification code to your current email address, <strong data-current-email><%= currentEmail %></strong>.</p>
                             <button class="profile-button-primary" type="button" data-send-current>Send Verification Code</button>
                         </section>
                         <section data-email-stage="current-otp" <%= initialStep === 'current-otp' ? '' : 'hidden' %>>
-                            <span class="profile-kicker">STEP 2 OF 4</span>
+                            <span class="profile-kicker">STEP 2 OF 5</span>
                             <h2>Verify OTP sent to your current email</h2>
                             <p class="email-step-success">A verification code was sent to <strong><%= currentEmail %></strong>.</p>
                             <form data-current-form novalidate>
@@ -52,16 +52,16 @@
                             </form>
                         </section>
                         <section data-email-stage="new-email" <%= initialStep === 'new-email' ? '' : 'hidden' %>>
-                            <span class="profile-kicker">STEP 3 OF 4</span>
+                            <span class="profile-kicker">STEP 3 OF 5</span>
                             <h2>Enter new email</h2>
                             <p>Your current email is verified. Enter the new address and we’ll send a verification code to it.</p>
                             <form data-new-email-form novalidate>
-                                <label class="profile-field"><span>NEW EMAIL ADDRESS</span><input name="email" type="email" autocomplete="email" inputmode="email" value="<%= proposedEmail %>" required /></label>
+                                <label class="profile-field"><span>NEW EMAIL ADDRESS</span><input id="change-email-new-email" name="email" type="email" autocomplete="email" inputmode="email" value="<%= proposedEmail %>" aria-describedby="change-email-new-email-error" required /><small class="field-error" id="change-email-new-email-error" role="alert" hidden></small></label>
                                 <button class="profile-button-primary" type="submit">Send Verification Code</button>
                             </form>
                         </section>
                         <section data-email-stage="new-otp" <%= initialStep === 'new-otp' ? '' : 'hidden' %>>
-                            <span class="profile-kicker">STEP 4 OF 4</span>
+                            <span class="profile-kicker">STEP 4 OF 5</span>
                             <h2>Verify OTP sent to your new email</h2>
                             <p class="email-step-success">A verification code was sent to <strong data-new-email-display><%= proposedEmail %></strong>.</p>
                             <form data-new-otp-form novalidate>
@@ -72,6 +72,7 @@
                                     <% } %>
                                 </div>
                                 <div class="email-otp-resend-row"><button class="email-resend-link" type="button" data-resend="new" disabled aria-disabled="true"><span data-resend-countdown>Resend Code in 45s</span><span data-resend-active hidden>Resend Code</span></button></div>
+                                <p class="preview-message email-otp-error-space" data-email-message role="status" aria-live="polite" hidden></p>
                                 <div class="email-otp-actions"><button class="email-verify-button" type="submit">Verify OTP</button></div>
                             </form>
                         </section>
@@ -81,11 +82,11 @@
                             <p>Your new email address <strong data-confirm-email><%= proposedEmail %></strong> has been verified. Confirm to save it to your Quizzo account.</p>
                             <button class="profile-button-primary" type="button" data-confirm-email-button>Confirm New Email</button>
                         </section>
-                        <p class="preview-message" data-email-message role="status" aria-live="polite" hidden></p>
                     </div>
                 </div>
             </section>
         </main>
-        <%- include('../../../partials/shared/scripts', { scripts: ['/js/pages/email-change.js'] }) %>
+        <%- include('../../../partials/shared/scripts', { scripts: [] }) %>
+        <script type="module" src="/js/pages/email-change.js"></script>
     </body>
 </html>

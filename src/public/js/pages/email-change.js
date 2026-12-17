@@ -1,17 +1,22 @@
+import { normalizeEmail, validateEmail } from "../utils/validators.js";
+import { bindFieldValidation, showFieldError } from "../utils/formValidation.js";
+
 const endpoint = "/profile/change-email";
 const card = document.querySelector(".email-change-card");
 const message = document.querySelector("[data-email-message]");
 const currentForm = document.querySelector("[data-current-form]");
 const newEmailForm = document.querySelector("[data-new-email-form]");
+const newEmailInput = newEmailForm.elements.email;
 const newOtpForm = document.querySelector("[data-new-otp-form]");
 let stage = card.dataset.initialStep;
-let proposedEmail = newEmailForm.elements.email.value.trim().toLowerCase();
+let proposedEmail = normalizeEmail(newEmailInput.value);
+const validateNewEmail = bindFieldValidation(newEmailInput, validateEmail, { normalize: normalizeEmail });
 
 function showMessage(text, error = false) {
     message.textContent = text;
     message.classList.toggle("is-error", error);
     message.classList.toggle("is-success", !error);
-    message.hidden = !text;
+    message.hidden = !text && stage !== "new-otp";
 }
 
 function clearMessage() {
@@ -28,6 +33,7 @@ async function post(path, data = {}) {
     if (!response.ok || !result.success) {
         const error = new Error(result.message || "Unable to complete this request.");
         error.status = response.status;
+        error.field = result.field;
         error.resendState = result;
         throw error;
     }
@@ -66,7 +72,8 @@ async function busy(button, loadingText, callback) {
         await callback();
         succeeded = true;
     } catch (error) {
-        showMessage(error.message || "Unable to complete this request. Please try again.", true);
+        if (error.field === "email") showFieldError(newEmailInput, error.message);
+        else showMessage(error.message || "Unable to complete this request. Please try again.", true);
     } finally {
         button.removeAttribute("aria-busy");
         if (isResend) {
@@ -83,6 +90,12 @@ async function busy(button, loadingText, callback) {
 
 function setStage(nextStage) {
     stage = nextStage;
+    if (stage === "new-otp") {
+        newOtpForm.insertBefore(message, newOtpForm.querySelector(".email-otp-actions"));
+    } else {
+        const flow = document.querySelector(".email-change-flow");
+        flow.append(message);
+    }
     clearMessage();
     document.querySelectorAll("[data-email-stage]").forEach((panel) => {
         panel.hidden = panel.dataset.emailStage !== stage;
@@ -216,13 +229,9 @@ currentForm.addEventListener("submit", async (event) => {
 
 newEmailForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (!validateNewEmail()) { newEmailInput.focus(); return; }
     const button = newEmailForm.querySelector('button[type="submit"]');
-    const email = newEmailForm.elements.email.value.trim();
-    if (!newEmailForm.elements.email.checkValidity()) {
-        showMessage("Enter a valid email address.", true);
-        newEmailForm.elements.email.focus();
-        return;
-    }
+    const email = newEmailInput.value;
     button.dataset.idleText = button.textContent;
     await busy(button, "Sending…", async () => {
         const result = await post("send-new", { email });
@@ -274,11 +283,28 @@ confirmButton.addEventListener("click", () => busy(confirmButton, "Confirming…
 
 document.querySelector("[data-email-back]").addEventListener("click", (event) => {
     event.preventDefault();
+    const trigger = event.currentTarget;
     const proposed = newEmailForm.elements.email.value.trim() || proposedEmail;
     const hasCode = Boolean(getOtp(currentForm) || getOtp(newOtpForm));
-    if ((proposed || hasCode) && !window.confirm("Return to Edit Profile? Your email verification progress will be kept, and any code you typed will need to be entered again.")) return;
     const target = new URL(event.currentTarget.href, window.location.origin);
     target.searchParams.set("resumeEmailChange", "1");
     if (proposed) target.searchParams.set("pendingEmail", proposed);
-    window.location.assign(target.toString());
+    const navigate = () => window.location.assign(target.toString());
+    if (!proposed && !hasCode) { navigate(); return; }
+    const overlay = document.createElement("div");
+    overlay.className = "profile-discard-overlay";
+    overlay.innerHTML = '<section class="profile-discard-dialog" role="dialog" aria-modal="true" aria-labelledby="email-leave-title" aria-describedby="email-leave-message" tabindex="-1"><h2 id="email-leave-title">Discard email verification?</h2><p id="email-leave-message">Your email won\'t change unless you finish verification. You can return to verification later, but any OTP digits entered here will need to be entered again.</p><div class="profile-discard-actions"><button type="button" data-email-stay>Stay</button><button type="button" data-email-leave>Discard</button></div></section>';
+    document.body.append(overlay);
+    const stay = overlay.querySelector("[data-email-stay]");
+    const leave = overlay.querySelector("[data-email-leave]");
+    const close = () => { overlay.remove(); trigger.focus(); };
+    stay.addEventListener("click", close);
+    overlay.addEventListener("keydown", (keyEvent) => {
+        if (keyEvent.key === "Escape") { keyEvent.preventDefault(); close(); return; }
+        if (keyEvent.key !== "Tab") return;
+        if (keyEvent.shiftKey && document.activeElement === stay) { keyEvent.preventDefault(); leave.focus(); }
+        else if (!keyEvent.shiftKey && document.activeElement === leave) { keyEvent.preventDefault(); stay.focus(); }
+    });
+    leave.addEventListener("click", navigate);
+    stay.focus();
 });

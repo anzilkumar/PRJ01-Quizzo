@@ -4,6 +4,7 @@ import requireUser, { noStore, redirectAuthenticatedUser } from "../middlewares/
 
 import authController from "../controllers/authController.js";
 import emailChangeController from "../controllers/emailChangeController.js";
+import passwordController from "../controllers/passwordController.js";
 import googleAuthController from "../controllers/googleAuthController.js";
 
 const router = Router();
@@ -37,6 +38,10 @@ router.post("/profile/change-email/resend", requireUser, emailChangeController.p
 router.post("/profile/change-email/cancel", requireUser, emailChangeController.postCancel);
 router.get("/profile/change-password", requireUser, authController.getProfileChangePassword);
 router.patch("/profile/change-password", requireUser, authController.postProfileChangePassword);
+router.post("/profile/change-password/start", requireUser, passwordController.postStartProfilePasswordChange);
+router.post("/profile/change-password/resend", requireUser, passwordController.postResendProfilePasswordOtp);
+router.post("/profile/change-password/verify", requireUser, passwordController.postVerifyProfilePasswordOtp);
+router.post("/profile/change-password/confirm", requireUser, passwordController.postConfirmProfilePasswordChange);
 router.post("/logout", authController.logout);
 
 export default router;

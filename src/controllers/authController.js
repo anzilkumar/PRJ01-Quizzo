@@ -3,8 +3,7 @@ import { createHash } from "node:crypto";
 
 import User from "../models/user.js";
 
-import { validatePassword } from "../validators/signupValidation.js";
-import { validateSignup } from "../validators/signupValidation.js";
+import { normalizeName, validateName, validatePassword, validatePasswordConfirmation, validateSignup } from "../validators/signupValidation.js";
 
 import { AUTH_COOKIE_NAME, createAuthToken, getAuthCookieMaxAge, getAuthCookieOptions, } from "../utils/authToken.js";
 
@@ -392,20 +391,18 @@ const getEditProfile = (req, res) => {
                 ? req.query.pendingEmail
                 : "",
         resumeEmailChange: req.query?.resumeEmailChange === "1",
+        operationSuccess: req.query?.accountSuccess === "email" ? "Your email address has been updated." : req.query?.accountSuccess === "password" ? "Your password has been changed." : "",
     });
 };
 
 const postEditProfile = async (req, res) => {
-    const name =
-        typeof req.body?.name === "string"
-            ? req.body.name.trim().replace(/ +/g, " ")
-            : "";
-    if (!/^[A-Za-z]{3,50}(?: [A-Za-z]+)*$/.test(name)) {
+    const name = normalizeName(req.body?.name);
+    const nameError = validateName(name);
+    if (nameError) {
         return res.status(400).json({
             success: false,
-            message:
-                "Please enter a name using 3–50 English letters, with single spaces between words.",
-            errors: { name: "Enter a valid name between 3 and 50 characters." },
+            message: nameError,
+            errors: { name: nameError },
         });
     }
 
@@ -475,13 +472,14 @@ const postProfileChangePassword = async (req, res) => {
                 field: "newPassword",
                 message: passwordError,
             });
-    if (newPassword !== confirmPassword)
+    const confirmationError = validatePasswordConfirmation(confirmPassword, newPassword);
+    if (confirmationError)
         return res
             .status(400)
             .json({
                 success: false,
                 field: "confirmPassword",
-                message: "Passwords do not match.",
+                message: confirmationError,
             });
     try {
         const user = await User.findOne({
@@ -531,6 +529,7 @@ const postProfileChangePassword = async (req, res) => {
         return res.json({
             success: true,
             message: "Your password has been updated.",
+            redirect: "/profile/edit?accountSuccess=password",
         });
     } catch {
         return res

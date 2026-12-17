@@ -35,7 +35,7 @@ const otpSchema = new mongoose.Schema(
         purpose: {
             type: String,
             required: true,
-            enum: ["email-verification", "forgot-password", "update-password", "admin-forgot-password", "email-change-current", "email-change-new"],
+            enum: ["email-verification", "forgot-password", "authenticated-password-change", "update-password", "admin-forgot-password", "email-change-current", "email-change-new"],
         },
 
         operationId: { type: String, default: null, select: false },

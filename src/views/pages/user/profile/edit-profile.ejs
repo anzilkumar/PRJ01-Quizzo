@@ -5,7 +5,7 @@
         <%- include('../../../partials/shared/head', { pageTitle: 'Edit Profile', metaDescription: 'Edit your Quizzo profile.', styles: ['/css/pages/profile.css'] }) %>
     </head>
     <body class="quizzo-body edit-profile-body">
-        <main class="edit-profile-page">
+        <main class="edit-profile-page" data-operation-success="<%= operationSuccess || '' %>">
             <p class="edit-profile-toast" data-profile-success role="status" aria-live="polite" hidden>
                 <i data-lucide="circle-check" aria-hidden="true"></i>
                 <span></span>
@@ -31,7 +31,7 @@
                     <label class="edit-profile-field" for="profile-name">
                         <span>NAME</span>
                         <span class="edit-profile-input-wrap">
-                            <input id="profile-name" name="name" type="text" value="<%= profileData.name || '' %>" data-saved-name="<%= profileData.name || '' %>" autocomplete="name" required minlength="3" maxlength="50" aria-describedby="profile-name-error" />
+                            <input id="profile-name" name="name" type="text" value="<%= profileData.name || '' %>" data-profile-persisted data-saved-value="<%= profileData.name || '' %>" autocomplete="name" required minlength="3" maxlength="50" aria-describedby="profile-name-error" />
                             <i data-lucide="user-round" aria-hidden="true"></i>
                         </span>
                         <small class="field-error" id="profile-name-error" data-error-for="name" role="alert" hidden></small>
@@ -51,13 +51,14 @@
                         </div>
                     </div>
                 </div>
-                <p class="preview-message" role="status" aria-live="polite" data-form-message></p>
+                <p class="edit-profile-save-status" data-save-status role="status" aria-live="polite"></p>
             </form>
             <div class="edit-profile-actions">
                     <a class="edit-profile-cancel" href="/profile" data-confirm-unsaved>Cancel</a>
-                <button class="edit-profile-save" type="submit" form="edit-profile-form">Save</button>
+                    <button class="edit-profile-save" type="submit" form="edit-profile-form" disabled>Save</button>
             </div>
         </main>
-        <%- include('../../../partials/shared/scripts', { scripts: ['/js/pages/profile.js'] }) %>
+        <%- include('../../../partials/shared/scripts', { scripts: [] }) %>
+        <script type="module" src="/js/pages/profile.js"></script>
     </body>
 </html>

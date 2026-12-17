@@ -1,7 +1,7 @@
 import User from "../models/user.js";
 import Otp from "../models/otp.js";
 
-import { validateEmail } from "../validators/signupValidation.js";
+import { normalizeEmail, validateEmail } from "../validators/signupValidation.js";
 import { createEmailChangeOtp, getEmailChangeOtpRecord, newEmailChangeOperationId, resendEmailChangeOtp, verifyEmailChangeOtp, } from "../services/otp.js";
 
 const CURRENT_PROOF_COOKIE = "quizzo_email_change_current";
@@ -39,17 +39,13 @@ const getPage = async (req, res) => {
     const user = await User.findById(req.user._id).select(
         "email emailChangeOperationId emailChangeOperationExpiresAt emailChangeProposedEmail",
     );
-    const queryEmail =
-        typeof req.query.email === "string"
-            ? req.query.email.trim().toLowerCase()
-            : "";
+    const queryEmail = normalizeEmail(req.query.email);
     let proposedEmail = queryEmail;
     let initialStep = "current-send";
     let currentResendAvailableAt = "";
     let newResendAvailableAt = "";
     const serverTime = new Date().toISOString();
     const canResume =
-        req.query.resume === "1" &&
         !operationExpired(user) &&
         (!queryEmail ||
             !user.emailChangeProposedEmail ||
@@ -259,12 +255,9 @@ const checkCurrentProof = async (req, user) => {
 };
 
 const postSendNew = async (req, res) => {
-    const email =
-        typeof req.body?.email === "string"
-            ? req.body.email.trim().toLowerCase()
-            : "";
+    const email = normalizeEmail(req.body?.email);
     const emailError = validateEmail(email);
-    if (emailError) return fail(res, 400, emailError);
+    if (emailError) return res.status(400).json({ success: false, field: "email", message: emailError });
     const user = await User.findById(req.user._id).select(
         "email emailChangeOperationId emailChangeOperationExpiresAt emailChangeProposedEmail status isEmailVerified",
     );
@@ -325,12 +318,9 @@ const postSendNew = async (req, res) => {
 };
 
 const postVerifyNew = async (req, res) => {
-    const email =
-        typeof req.body?.email === "string"
-            ? req.body.email.trim().toLowerCase()
-            : "";
+    const email = normalizeEmail(req.body?.email);
     const emailError = validateEmail(email);
-    if (emailError) return fail(res, 400, emailError);
+    if (emailError) return res.status(400).json({ success: false, field: "email", message: emailError });
     const user = await User.findById(req.user._id).select(
         "email emailChangeOperationId emailChangeOperationExpiresAt emailChangeProposedEmail status isEmailVerified",
     );
@@ -479,7 +469,7 @@ const postConfirm = async (req, res) => {
             success: true,
             message: "Your email address has been updated.",
             email: confirmedEmail,
-            redirect: "/profile/edit",
+            redirect: "/profile/edit?accountSuccess=email",
         });
     } catch (error) {
         if (error.code === 11000 || error.message === "EMAIL_CHANGE_DUPLICATE")
@@ -530,10 +520,9 @@ const postResend = async (req, res) => {
             );
         } else if (stage === "new") {
             const proof = await checkCurrentProof(req, user);
-            const email =
-                typeof req.body?.email === "string"
-                    ? req.body.email.trim().toLowerCase()
-                    : "";
+            const email = normalizeEmail(req.body?.email);
+            const emailError = validateEmail(email);
+            if (emailError) return res.status(400).json({ success: false, field: "email", message: emailError });
             if (!proof)
                 return fail(
                     res,

@@ -88,6 +88,9 @@ if (form && newPassword && confirmPassword) {
                 }
                 return;
             }
+            if (continueButton && typeof result.redirect === "string") {
+                continueButton.dataset.redirect = result.redirect;
+            }
             if (successModal) successModal.hidden = false;
         } catch {
             let notice = document.getElementById("password-reset-error");
@@ -106,4 +109,6 @@ if (form && newPassword && confirmPassword) {
     });
 }
 
-continueButton?.addEventListener("click", () => window.location.assign("/"));
+continueButton?.addEventListener("click", () =>
+    window.location.assign(continueButton.dataset.redirect || "/"),
+);

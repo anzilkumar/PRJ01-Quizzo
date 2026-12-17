@@ -6,16 +6,24 @@ const EMAIL_LOCAL_CHARACTERS = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$/;
 const asString = (value) => (typeof value === "string" ? value : "");
 
 export const normalizeName = (value) => asString(value).trim().replace(/ +/g, " ");
-const normalizeEmail = (value) => asString(value).trim().toLowerCase();
+export const normalizeEmail = (value) => asString(value).trim().toLowerCase();
 export const normalizeReferralCode = (value) => asString(value).trim().toUpperCase();
 
-const validateName = (name) => {
+export const validateName = (name) => {
     if (!name) return "Full name is required.";
     if (name.length < 3) return "Name must be at least 3 letters.";
     if (name.length > 50) return "Name must be no more than 50 letters.";
     if (!/^[A-Za-z]{3,50}(?: [A-Za-z]+)*$/.test(name)) {
         return "Use English letters only, with single spaces between words.";
     }
+    return null;
+};
+
+export const validatePasswordConfirmation = (confirmation, password) => {
+    if (!confirmation) return "Please confirm your password.";
+    if (/\s/.test(confirmation))
+        return "Password confirmation cannot contain spaces.";
+    if (confirmation !== password) return "Passwords do not match.";
     return null;
 };
 
