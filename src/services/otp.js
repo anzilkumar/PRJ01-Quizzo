@@ -1,4 +1,9 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import {
+    createHmac,
+    randomBytes,
+    randomUUID,
+    timingSafeEqual,
+} from "node:crypto";
 import bcrypt from "bcrypt";
 
 import User from "../models/user.js";
@@ -7,7 +12,7 @@ import Otp from "../models/otp.js";
 
 import generateOtp from "../utils/otpGenerator.js";
 import sendOtpEmail from "../utils/emailSender.js";
-import { createReferralCodeCandidate } from "./referralCode.js";
+import { allocateUniqueReferralCode } from "./referralCode.js";
 
 const OTP_EXPIRY_MINUTES = 5;
 const OTP_RESEND_COOLDOWN_MS = 45 * 1000;
@@ -83,16 +88,42 @@ const getOtpState = async (email, purpose, flowToken) => {
 };
 
 const getAdminForgotPasswordOtpState = async (emailInput, flowToken) => {
-    const email = typeof emailInput === "string" ? emailInput.trim().toLowerCase() : "";
+    const email =
+        typeof emailInput === "string" ? emailInput.trim().toLowerCase() : "";
     const now = new Date();
     const recordId = getFlowRecordId(email, "admin-forgot-password", flowToken);
-    if (!recordId) return { serverTime: now.toISOString(), expiresAt: null, resendAvailableAt: null, active: false };
-    const record = await Otp.findOne({ _id: recordId, email, purpose: "admin-forgot-password", isUsed: false, deliveryStatus: "sent", adminId: { $ne: null } });
-    if (!record) return { serverTime: now.toISOString(), expiresAt: null, resendAvailableAt: null, active: false };
+    if (!recordId)
+        return {
+            serverTime: now.toISOString(),
+            expiresAt: null,
+            resendAvailableAt: null,
+            active: false,
+        };
+    const record = await Otp.findOne({
+        _id: recordId,
+        email,
+        purpose: "admin-forgot-password",
+        isUsed: false,
+        deliveryStatus: "sent",
+        adminId: { $ne: null },
+    });
+    if (!record)
+        return {
+            serverTime: now.toISOString(),
+            expiresAt: null,
+            resendAvailableAt: null,
+            active: false,
+        };
     return {
         serverTime: now.toISOString(),
         expiresAt: record.expiresAt.toISOString(),
-        resendAvailableAt: (record.resendBlockedUntil || new Date((record.lastResendAt || record.createdAt).getTime() + OTP_RESEND_COOLDOWN_MS)).toISOString(),
+        resendAvailableAt: (
+            record.resendBlockedUntil ||
+            new Date(
+                (record.lastResendAt || record.createdAt).getTime() +
+                    OTP_RESEND_COOLDOWN_MS,
+            )
+        ).toISOString(),
         active: record.expiresAt > now,
     };
 };
@@ -332,6 +363,308 @@ const hashOtp = (otp) => {
     return createHmac("sha256", secret).update(otp).digest("hex");
 };
 
+const createEmailChangeOtp = async (user, email, purpose, operationId) => {
+    if (!["email-change-current", "email-change-new"].includes(purpose))
+        throw new Error("Invalid email change purpose.");
+    const normalizedEmail = email.trim().toLowerCase();
+    const now = new Date();
+    await Otp.updateMany(
+        { userId: user._id, purpose, isUsed: false },
+        { $set: { isUsed: true } },
+    );
+    const otp = generateOtp();
+    const expiresAt = new Date(now.getTime() + OTP_EXPIRY_MINUTES * 60 * 1000);
+    const record = await Otp.create({
+        email: normalizedEmail,
+        userId: user._id,
+        operationId,
+        otpHash: hashOtp(otp),
+        purpose,
+        deliveryStatus: "pending",
+        expiresAt,
+        cleanupAt: expiresAt,
+    });
+    try {
+        await sendOtpEmail(normalizedEmail, otp, {
+            heading:
+                purpose === "email-change-current"
+                    ? "Confirm your current email"
+                    : "Verify your new email",
+            message:
+                purpose === "email-change-current"
+                    ? "Use this code to confirm your current Quizzo email before changing it."
+                    : "Use this code to verify the new email address for your Quizzo account.",
+            subject:
+                purpose === "email-change-current"
+                    ? "Quizzo — Confirm Current Email"
+                    : "Quizzo — Verify New Email",
+            expiryMinutes: OTP_EXPIRY_MINUTES,
+        });
+        const sentAt = new Date();
+        const expires = new Date(
+            sentAt.getTime() + OTP_EXPIRY_MINUTES * 60 * 1000,
+        );
+        await Otp.updateOne(
+            { _id: record._id, isUsed: false, deliveryStatus: "pending" },
+            {
+                $set: {
+                    deliveryStatus: "sent",
+                    expiresAt: expires,
+                    cleanupAt: expires,
+                    lastResendAt: sentAt,
+                    resendBlockedUntil: new Date(
+                        sentAt.getTime() + OTP_RESEND_COOLDOWN_MS,
+                    ),
+                },
+            },
+        );
+        return {
+            flowToken: createFlowToken(record._id, normalizedEmail, purpose),
+            serverTime: sentAt.toISOString(),
+            expiresAt: expires.toISOString(),
+            resendAvailableAt: new Date(
+                sentAt.getTime() + OTP_RESEND_COOLDOWN_MS,
+            ).toISOString(),
+        };
+    } catch (error) {
+        await Otp.updateOne(
+            { _id: record._id },
+            { $set: { deliveryStatus: "failed", isUsed: true } },
+        ).catch(() => {});
+        throw error;
+    }
+};
+
+const getEmailChangeOtpRecord = async (
+    email,
+    purpose,
+    flowToken,
+    userId,
+    operationId,
+    session,
+) => {
+    const normalizedEmail =
+        typeof email === "string" ? email.trim().toLowerCase() : "";
+    const id = getFlowRecordId(normalizedEmail, purpose, flowToken);
+    if (!id) return null;
+    const filter = {
+        _id: id,
+        email: normalizedEmail,
+        purpose,
+        userId,
+        operationId,
+    };
+    const query = Otp.findOne(filter);
+    query.select("+verifiedAt");
+    if (session) query.session(session);
+    const record = await query;
+    return record ? { record, filter } : null;
+};
+
+const verifyEmailChangeOtp = async (
+    email,
+    submittedOtp,
+    purpose,
+    flowToken,
+    userId,
+    operationId,
+    retainUntil,
+) => {
+    if (typeof submittedOtp !== "string" || !/^\d{6}$/.test(submittedOtp))
+        return { success: false, message: "Enter a valid six-digit code." };
+    const found = await getEmailChangeOtpRecord(
+        email,
+        purpose,
+        flowToken,
+        userId,
+        operationId,
+    );
+    const { record, filter } = found || {};
+    if (!record || record.isUsed || record.deliveryStatus !== "sent")
+        return {
+            success: false,
+            message:
+                "This verification code is no longer active. Request a new code.",
+        };
+    if (record.expiresAt <= new Date())
+        return {
+            success: false,
+            message: "Verification code has expired. Request a new code.",
+        };
+    if (record.attempts >= 5)
+        return {
+            success: false,
+            message:
+                "Maximum verification attempts reached. Request a new code.",
+        };
+    const submitted = Buffer.from(hashOtp(submittedOtp), "hex");
+    const stored = Buffer.from(record.otpHash, "hex");
+    if (
+        submitted.length !== stored.length ||
+        !timingSafeEqual(submitted, stored)
+    ) {
+        await Otp.updateOne(
+            { ...filter, isUsed: false, attempts: { $lt: 5 } },
+            { $inc: { attempts: 1 } },
+        );
+        return {
+            success: false,
+            message: "Incorrect or invalid OTP. Try again.",
+        };
+    }
+    const verifiedAt = new Date();
+    const consumed = await Otp.updateOne(
+        {
+            ...filter,
+            isUsed: false,
+            deliveryStatus: "sent",
+            attempts: { $lt: 5 },
+            expiresAt: { $gt: verifiedAt },
+        },
+        {
+            $set: {
+                isUsed: true,
+                verifiedAt,
+                ...(retainUntil ? { cleanupAt: retainUntil } : {}),
+            },
+        },
+    );
+    return consumed.modifiedCount === 1
+        ? { success: true, flowToken }
+        : {
+              success: false,
+              message:
+                  "This verification code is no longer active. Request a new code.",
+          };
+};
+
+const resendEmailChangeOtp = async (
+    email,
+    purpose,
+    flowToken,
+    userId,
+    operationId,
+) => {
+    const found = await getEmailChangeOtpRecord(
+        email,
+        purpose,
+        flowToken,
+        userId,
+        operationId,
+    );
+    const { record, filter } = found || {};
+    if (!record || record.isUsed || record.deliveryStatus !== "sent")
+        return {
+            success: false,
+            status: 400,
+            message:
+                "This verification request is no longer active. Request a new code.",
+        };
+    const now = new Date();
+    const availableAt =
+        record.resendBlockedUntil ||
+        new Date(
+            (record.lastResendAt || record.createdAt).getTime() +
+                OTP_RESEND_COOLDOWN_MS,
+        );
+    if (availableAt > now)
+        return {
+            success: false,
+            status: 429,
+            message: "Please wait before requesting another code.",
+            resendAvailableAt: availableAt.toISOString(),
+            serverTime: now.toISOString(),
+        };
+    const reservationAt = new Date();
+    const reserved = await Otp.updateOne(
+        {
+            ...filter,
+            isUsed: false,
+            deliveryStatus: "sent",
+            $or: [
+                { resendBlockedUntil: null },
+                { resendBlockedUntil: { $lte: reservationAt } },
+            ],
+        },
+        {
+            $set: {
+                lastResendAt: reservationAt,
+                resendBlockedUntil: new Date(
+                    reservationAt.getTime() + OTP_RESEND_COOLDOWN_MS,
+                ),
+            },
+        },
+    );
+    if (reserved.modifiedCount !== 1)
+        return {
+            success: false,
+            status: 429,
+            message: "Please wait before requesting another code.",
+        };
+    let otp;
+    try {
+        otp = generateOtp();
+        await sendOtpEmail(record.email, otp, {
+            heading:
+                purpose === "email-change-current"
+                    ? "Confirm your current email"
+                    : "Verify your new email",
+            message: "Use this code to continue your Quizzo email change.",
+            subject: "Quizzo — Email Change Verification",
+            expiryMinutes: OTP_EXPIRY_MINUTES,
+        });
+    } catch (error) {
+        await Otp.updateOne(
+            { _id: record._id, lastResendAt: reservationAt },
+            {
+                $set: {
+                    lastResendAt: record.lastResendAt || null,
+                    resendBlockedUntil: record.resendBlockedUntil || null,
+                },
+            },
+        ).catch(() => {});
+        throw error;
+    }
+    const sentAt = new Date();
+    const expiresAt = new Date(
+        sentAt.getTime() + OTP_EXPIRY_MINUTES * 60 * 1000,
+    );
+    const updated = await Otp.updateOne(
+        { ...filter, isUsed: false, lastResendAt: reservationAt },
+        {
+            $set: {
+                otpHash: hashOtp(otp),
+                expiresAt,
+                cleanupAt: expiresAt,
+                attempts: 0,
+                lastResendAt: sentAt,
+                resendBlockedUntil: new Date(
+                    sentAt.getTime() + OTP_RESEND_COOLDOWN_MS,
+                ),
+            },
+            $inc: { resendCount: 1 },
+        },
+    );
+    if (updated.modifiedCount !== 1)
+        return {
+            success: false,
+            status: 409,
+            message:
+                "The code request could not be completed. Please try again.",
+        };
+    return {
+        success: true,
+        flowToken,
+        serverTime: sentAt.toISOString(),
+        expiresAt: expiresAt.toISOString(),
+        resendAvailableAt: new Date(
+            sentAt.getTime() + OTP_RESEND_COOLDOWN_MS,
+        ).toISOString(),
+    };
+};
+
+const newEmailChangeOperationId = () => randomUUID();
+
 const createEmailVerificationOtp = async (user) => {
     let otp;
     let otpHash;
@@ -530,73 +863,76 @@ const verifyEmailOtp = async (email, submittedOtp) => {
     const session = await Otp.startSession();
 
     try {
-        for (let allocationAttempt = 0; allocationAttempt < 8; allocationAttempt += 1) {
-          try {
-          await session.withTransaction(async () => {
-            // Consume the OTP only if it is still unused.
-            const otpUpdate = await Otp.updateOne(
-                {
-                    _id: otpRecord._id,
-                    isUsed: false,
-                    attempts: { $lt: 5 },
-                    expiresAt: { $gt: new Date() },
-                },
-                {
-                    $set: { isUsed: true },
-                },
-                { session },
-            );
+        for (
+            let allocationAttempt = 0;
+            allocationAttempt < 8;
+            allocationAttempt += 1
+        ) {
+            try {
+                await session.withTransaction(async () => {
+                    // Consume the OTP only if it is still unused.
+                    const otpUpdate = await Otp.updateOne(
+                        {
+                            _id: otpRecord._id,
+                            isUsed: false,
+                            attempts: { $lt: 5 },
+                            expiresAt: { $gt: new Date() },
+                        },
+                        {
+                            $set: { isUsed: true },
+                        },
+                        { session },
+                    );
 
-            if (otpUpdate.modifiedCount !== 1) {
-                throw new Error("OTP_VERIFICATION_FAILED");
+                    if (otpUpdate.modifiedCount !== 1) {
+                        throw new Error("OTP_VERIFICATION_FAILED");
+                    }
+
+                    const pendingUser = await User.findOne({
+                        _id: otpRecord.userId,
+                        email: normalizedEmail,
+                        status: "pending",
+                        isEmailVerified: false,
+                    })
+                        .select("referralCode")
+                        .session(session);
+                    if (!pendingUser) throw new Error("USER_ACTIVATION_FAILED");
+
+                    let referralCode = pendingUser.referralCode;
+                    if (!referralCode) {
+                        referralCode = await allocateUniqueReferralCode({
+                            session,
+                        });
+                    }
+
+                    // Activate the account and persist its personal code together.
+                    const userUpdate = await User.updateOne(
+                        {
+                            _id: otpRecord.userId,
+                            email: normalizedEmail,
+                            status: "pending",
+                            isEmailVerified: false,
+                        },
+                        {
+                            $set: {
+                                status: "active",
+                                isEmailVerified: true,
+                                emailVerifiedAt: new Date(),
+                                referralCode,
+                            },
+                        },
+                        { session },
+                    );
+
+                    if (userUpdate.modifiedCount !== 1) {
+                        throw new Error("USER_ACTIVATION_FAILED");
+                    }
+                });
+                break;
+            } catch (error) {
+                if (error.code === 11000 && allocationAttempt < 7) continue;
+                throw error;
             }
-
-            const pendingUser = await User.findOne({
-                _id: otpRecord.userId,
-                email: normalizedEmail,
-                status: "pending",
-                isEmailVerified: false,
-            }).select("referralCode").session(session);
-            if (!pendingUser) throw new Error("USER_ACTIVATION_FAILED");
-
-            let referralCode = pendingUser.referralCode;
-            if (!referralCode) {
-                for (let codeAttempt = 0; codeAttempt < 20; codeAttempt += 1) {
-                    const candidate = createReferralCodeCandidate();
-                    const collision = await User.exists({ referralCode: candidate }).session(session);
-                    if (!collision) { referralCode = candidate; break; }
-                }
-                if (!referralCode) throw new Error("REFERRAL_CODE_ALLOCATION_FAILED");
-            }
-
-            // Activate the account and persist its personal code together.
-            const userUpdate = await User.updateOne(
-                {
-                    _id: otpRecord.userId,
-                    email: normalizedEmail,
-                    status: "pending",
-                    isEmailVerified: false,
-                },
-                {
-                    $set: {
-                        status: "active",
-                        isEmailVerified: true,
-                        emailVerifiedAt: new Date(),
-                        referralCode,
-                    },
-                },
-                { session },
-            );
-
-            if (userUpdate.modifiedCount !== 1) {
-                throw new Error("USER_ACTIVATION_FAILED");
-            }
-          });
-          break;
-          } catch (error) {
-              if (error.code === 11000 && allocationAttempt < 7) continue;
-              throw error;
-          }
         }
 
         return {
@@ -689,6 +1025,119 @@ const createForgotPasswordOtp = async (user) => {
     }
 };
 
+const AUTH_PASSWORD_CHANGE_PURPOSE = "authenticated-password-change";
+
+const createAuthenticatedPasswordChangeOtp = async (user) => {
+    const operationId = randomUUID();
+    // Invalidate only earlier authenticated password-change operations for this user.
+    await Otp.updateMany(
+        { userId: user._id, purpose: AUTH_PASSWORD_CHANGE_PURPOSE },
+        { $set: { isUsed: true, resetTokenHash: null, resetVerifiedAt: null, resetExpiresAt: null } },
+    );
+    const otp = generateOtp();
+    const expiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000);
+    const record = await Otp.create({
+        email: user.email, userId: user._id, operationId, otpHash: hashOtp(otp),
+        purpose: AUTH_PASSWORD_CHANGE_PURPOSE, deliveryStatus: "pending", expiresAt, cleanupAt: expiresAt,
+    });
+    try {
+        await sendOtpEmail(user.email, otp, {
+            heading: "Verify your password change",
+            message: "Use this code to verify your password change. If you did not request this, you can ignore this email.",
+            subject: "Quizzo — Password Change Verification Code",
+            previewText: "Verify your Quizzo password change with this code.",
+        });
+        const sentAt = new Date();
+        const validUntil = new Date(sentAt.getTime() + OTP_EXPIRY_MINUTES * 60 * 1000);
+        await Otp.updateOne({ _id: record._id, userId: user._id, operationId, deliveryStatus: "pending", isUsed: false }, {
+            $set: { deliveryStatus: "sent", expiresAt: validUntil, cleanupAt: validUntil, lastResendAt: sentAt, resendBlockedUntil: new Date(sentAt.getTime() + OTP_RESEND_COOLDOWN_MS) },
+        });
+        return { flowToken: createFlowToken(record._id, user.email, AUTH_PASSWORD_CHANGE_PURPOSE), operationId };
+    } catch (error) {
+        await Otp.updateOne({ _id: record._id, userId: user._id, operationId, isUsed: false }, { $set: { deliveryStatus: "failed", isUsed: true } }).catch(() => {});
+        throw error;
+    }
+};
+
+const getAuthenticatedPasswordChangeOtpState = async (user, flowToken) => {
+    const now = new Date();
+    const recordId = getFlowRecordId(user.email, AUTH_PASSWORD_CHANGE_PURPOSE, flowToken);
+    const record = recordId ? await Otp.findOne({ _id: recordId, userId: user._id, email: user.email, purpose: AUTH_PASSWORD_CHANGE_PURPOSE, deliveryStatus: "sent", isUsed: false }) : null;
+    if (!record) return { serverTime: now.toISOString(), expiresAt: null, resendAvailableAt: null, active: false };
+    return {
+        serverTime: now.toISOString(), expiresAt: record.expiresAt.toISOString(),
+        resendAvailableAt: (record.resendBlockedUntil || new Date((record.lastResendAt || record.createdAt).getTime() + OTP_RESEND_COOLDOWN_MS)).toISOString(),
+        active: record.expiresAt > now, operationId: record.operationId,
+    };
+};
+
+const resendAuthenticatedPasswordChangeOtp = async (user, flowToken) => {
+    const recordId = getFlowRecordId(user.email, AUTH_PASSWORD_CHANGE_PURPOSE, flowToken);
+    const record = recordId ? await Otp.findOne({ _id: recordId, userId: user._id, email: user.email, purpose: AUTH_PASSWORD_CHANGE_PURPOSE, deliveryStatus: "sent", isUsed: false }) : null;
+    if (!record) return { success: false, status: 410, message: "Your verification has expired. Request a new code." };
+    const now = new Date();
+    const cooldownEnd = record.resendBlockedUntil || new Date((record.lastResendAt || record.createdAt).getTime() + OTP_RESEND_COOLDOWN_MS);
+    if (cooldownEnd > now) return { success: false, status: 429, message: "Please wait before requesting another code.", resendAvailableAt: cooldownEnd.toISOString() };
+    const reservationAt = now;
+    const reserved = await Otp.updateOne({ _id: record._id, userId: user._id, operationId: record.operationId, isUsed: false, deliveryStatus: "sent", $or: [{ resendBlockedUntil: null }, { resendBlockedUntil: { $lte: reservationAt } }] }, { $set: { lastResendAt: reservationAt, resendBlockedUntil: new Date(reservationAt.getTime() + OTP_RESEND_COOLDOWN_MS) } });
+    if (reserved.modifiedCount !== 1) return { success: false, status: 429, message: "A code request is already processing or the resend cooldown is active." };
+    const otp = generateOtp();
+    try {
+        await sendOtpEmail(user.email, otp, { heading: "Verify your password change", message: "Use this code to verify your password change. If you did not request this, you can ignore this email.", subject: "Quizzo — Password Change Verification Code", previewText: "Verify your Quizzo password change with this code." });
+    } catch (error) {
+        await Otp.updateOne({ _id: record._id, isUsed: false, lastResendAt: reservationAt }, { $set: { lastResendAt: record.lastResendAt || null, resendBlockedUntil: record.resendBlockedUntil || null } }).catch(() => {});
+        throw error;
+    }
+    const sentAt = new Date();
+    const expiresAt = new Date(sentAt.getTime() + OTP_EXPIRY_MINUTES * 60 * 1000);
+    const updated = await Otp.updateOne({ _id: record._id, userId: user._id, operationId: record.operationId, isUsed: false, deliveryStatus: "sent", lastResendAt: reservationAt }, { $set: { otpHash: hashOtp(otp), expiresAt, cleanupAt: expiresAt, attempts: 0, lastResendAt: sentAt, resendBlockedUntil: new Date(sentAt.getTime() + OTP_RESEND_COOLDOWN_MS) }, $inc: { resendCount: 1 } });
+    if (updated.modifiedCount !== 1) return { success: false, status: 409, message: "The code request could not be completed. Please try again." };
+    return { success: true, ...(await getAuthenticatedPasswordChangeOtpState(user, flowToken)) };
+};
+
+const verifyAuthenticatedPasswordChangeOtp = async (user, flowToken, submittedOtp) => {
+    if (typeof submittedOtp !== "string" || !/^\d{6}$/.test(submittedOtp)) return { success: false, message: "Invalid or expired verification code." };
+    const recordId = getFlowRecordId(user.email, AUTH_PASSWORD_CHANGE_PURPOSE, flowToken);
+    const record = recordId ? await Otp.findOne({ _id: recordId, userId: user._id, email: user.email, purpose: AUTH_PASSWORD_CHANGE_PURPOSE, deliveryStatus: "sent", isUsed: false }) : null;
+    if (!record || record.expiresAt <= new Date() || record.attempts >= 5) return { success: false, message: "Invalid or expired verification code." };
+    const supplied = Buffer.from(hashOtp(submittedOtp), "hex");
+    const stored = Buffer.from(record.otpHash, "hex");
+    if (supplied.length !== stored.length || !timingSafeEqual(supplied, stored)) {
+        await Otp.updateOne({ _id: record._id, userId: user._id, operationId: record.operationId, isUsed: false, attempts: { $lt: 5 } }, { $inc: { attempts: 1 } });
+        return { success: false, message: "Invalid or expired verification code." };
+    }
+    const resetToken = randomBytes(32).toString("hex");
+    const resetExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    const verified = await Otp.updateOne({ _id: record._id, userId: user._id, operationId: record.operationId, purpose: AUTH_PASSWORD_CHANGE_PURPOSE, isUsed: false, expiresAt: { $gt: new Date() }, attempts: { $lt: 5 } }, { $set: { isUsed: true, resetVerifiedAt: new Date(), resetTokenHash: hashOtp(resetToken), resetExpiresAt, cleanupAt: resetExpiresAt } });
+    return verified.modifiedCount === 1 ? { success: true, resetToken, operationId: record.operationId } : { success: false, message: "Invalid or expired verification code." };
+};
+
+const hasValidAuthenticatedPasswordChangeAuthorization = async (resetToken, userId) => {
+    if (typeof resetToken !== "string" || !/^[a-f0-9]{64}$/.test(resetToken)) return false;
+    return Boolean(await Otp.exists({ purpose: AUTH_PASSWORD_CHANGE_PURPOSE, userId, isUsed: true, resetTokenHash: hashOtp(resetToken), resetVerifiedAt: { $ne: null }, resetExpiresAt: { $gt: new Date() } }));
+};
+
+const completeAuthenticatedPasswordChange = async (resetToken, newPassword, userId) => {
+    if (typeof resetToken !== "string" || !/^[a-f0-9]{64}$/.test(resetToken)) return false;
+    const resetTokenHash = hashOtp(resetToken);
+    const record = await Otp.findOne({ purpose: AUTH_PASSWORD_CHANGE_PURPOSE, userId, isUsed: true, resetTokenHash, resetVerifiedAt: { $ne: null }, resetExpiresAt: { $gt: new Date() } }).select("+resetTokenHash");
+    if (!record) return false;
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
+    const session = await Otp.startSession();
+    try {
+        await session.withTransaction(async () => {
+            const consumed = await Otp.updateOne({ _id: record._id, userId, operationId: record.operationId, purpose: AUTH_PASSWORD_CHANGE_PURPOSE, isUsed: true, resetTokenHash, resetExpiresAt: { $gt: new Date() } }, { $set: { resetTokenHash: null, resetVerifiedAt: null, resetExpiresAt: null } }, { session });
+            if (consumed.modifiedCount !== 1) throw new Error("AUTH_PASSWORD_CHANGE_AUTHORIZATION_INVALID");
+            const changed = await User.updateOne({ _id: userId, email: record.email, status: "active", isEmailVerified: true, password: { $exists: true, $ne: null } }, { $set: { password: hashedPassword, passwordChangedAt: new Date() } }, { session });
+            if (changed.modifiedCount !== 1) throw new Error("AUTH_PASSWORD_CHANGE_USER_INELIGIBLE");
+        });
+        return true;
+    } catch (error) {
+        if (["AUTH_PASSWORD_CHANGE_AUTHORIZATION_INVALID", "AUTH_PASSWORD_CHANGE_USER_INELIGIBLE"].includes(error.message)) return false;
+        throw error;
+    } finally { await session.endSession(); }
+};
+
 const verifyForgotPasswordOtp = async (email, submittedOtp) => {
     if (
         typeof email !== "string" ||
@@ -762,7 +1211,7 @@ const verifyForgotPasswordOtp = async (email, submittedOtp) => {
     return { success: true, resetToken };
 };
 
-const completeForgotPasswordReset = async (resetToken, newPassword) => {
+const completeForgotPasswordReset = async (resetToken, newPassword, expectedUserId = null) => {
     if (typeof resetToken !== "string" || !/^[a-f0-9]{64}$/.test(resetToken))
         return false;
     const resetTokenHash = hashOtp(resetToken);
@@ -772,6 +1221,7 @@ const completeForgotPasswordReset = async (resetToken, newPassword) => {
         resetTokenHash,
         resetVerifiedAt: { $ne: null },
         resetExpiresAt: { $gt: new Date() },
+        ...(expectedUserId ? { userId: expectedUserId } : {}),
     }).select("+resetTokenHash");
     if (!otpRecord) return false;
 
@@ -786,6 +1236,7 @@ const completeForgotPasswordReset = async (resetToken, newPassword) => {
                     isUsed: true,
                     resetTokenHash,
                     resetExpiresAt: { $gt: new Date() },
+                    ...(expectedUserId ? { userId: expectedUserId } : {}),
                 },
                 {
                     $set: {
@@ -834,7 +1285,7 @@ const completeForgotPasswordReset = async (resetToken, newPassword) => {
     }
 };
 
-const hasValidForgotPasswordAuthorization = async (resetToken) => {
+const hasValidForgotPasswordAuthorization = async (resetToken, expectedUserId = null) => {
     if (typeof resetToken !== "string" || !/^[a-f0-9]{64}$/.test(resetToken))
         return false;
     return Boolean(
@@ -843,6 +1294,7 @@ const hasValidForgotPasswordAuthorization = async (resetToken) => {
             isUsed: true,
             resetTokenHash: hashOtp(resetToken),
             resetExpiresAt: { $gt: new Date() },
+            ...(expectedUserId ? { userId: expectedUserId } : {}),
         }),
     );
 };
@@ -1027,7 +1479,14 @@ const resendAdminForgotPasswordOtp = async (emailInput, flowToken) => {
             $inc: { resendCount: 1 },
         },
     );
-    return { success: true, message: "A new verification code has been sent.", resendAvailableAt: new Date(sentAt.getTime() + OTP_RESEND_COOLDOWN_MS).toISOString(), serverTime: sentAt.toISOString() };
+    return {
+        success: true,
+        message: "A new verification code has been sent.",
+        resendAvailableAt: new Date(
+            sentAt.getTime() + OTP_RESEND_COOLDOWN_MS,
+        ).toISOString(),
+        serverTime: sentAt.toISOString(),
+    };
 };
 
 const verifyAdminForgotPasswordOtp = async (
@@ -1201,6 +1660,12 @@ export {
     ensureEmailVerificationOtp,
     verifyEmailOtp,
     createForgotPasswordOtp,
+    createAuthenticatedPasswordChangeOtp,
+    getAuthenticatedPasswordChangeOtpState,
+    resendAuthenticatedPasswordChangeOtp,
+    verifyAuthenticatedPasswordChangeOtp,
+    hasValidAuthenticatedPasswordChangeAuthorization,
+    completeAuthenticatedPasswordChange,
     verifyForgotPasswordOtp,
     completeForgotPasswordReset,
     hasValidForgotPasswordAuthorization,
@@ -1210,4 +1675,9 @@ export {
     verifyAdminForgotPasswordOtp,
     hasValidAdminForgotPasswordAuthorization,
     completeAdminForgotPasswordReset,
+    createEmailChangeOtp,
+    verifyEmailChangeOtp,
+    resendEmailChangeOtp,
+    getEmailChangeOtpRecord,
+    newEmailChangeOperationId,
 };

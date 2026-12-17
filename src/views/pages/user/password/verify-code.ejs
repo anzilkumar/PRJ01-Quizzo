@@ -8,7 +8,7 @@
     }) %>
     </head>
     <body class="quizzo-body">
-        <main class="recovery-page" aria-labelledby="verify-code-heading">
+        <main class="recovery-page" data-reset-context="<%= resetContext %>" data-recovery-email="<%= resetContext === 'profile' ? registeredEmail : '' %>" aria-labelledby="verify-code-heading">
             <div class="recovery-theme-toggle">
                 <button
                     class="theme-toggle-btn"
@@ -31,7 +31,7 @@
             <section class="recovery-card verify-card" aria-label="Verify code">
                 <a
                     class="verify-back-button"
-                    href="/forgot-password"
+                    href="<%= resetContext === 'profile' ? '/forgot-password?context=profile' : '/forgot-password' %>"
                     aria-label="Back to forgot password"
                     title="Back to forgot password"
                 >
@@ -42,9 +42,7 @@
                     <h1 class="recovery-heading" id="verify-code-heading">Check your Email</h1>
                     <p class="recovery-description verify-description">
                         Enter the 6-digit verification code associated with
-                        <span class="recovery-email-display" id="recovery-email-display"
-                            >your email</span
-                        >. Enter it below to continue.
+                        <span class="recovery-email-display" id="recovery-email-display"><%= resetContext === 'profile' ? registeredEmail : 'your email' %></span>. Enter it below to continue.
                     </p>
                 </header>
 

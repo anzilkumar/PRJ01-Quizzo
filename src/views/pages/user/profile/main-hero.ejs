@@ -3,152 +3,110 @@
     <% const profileData = typeof profile !== 'undefined' && profile ? profile : {}; %>
     <% const performanceData = profileData.performance || {}; %>
     <head>
-        <%- include('../../../partials/shared/head', { pageTitle: 'My Profile', metaDescription: 'Your Quizzo profile.', styles: ['/css/pages/home.css', '/css/pages/profile.css'] }) %>
+        <%- include('../../../partials/shared/head', { pageTitle: 'My Account', metaDescription: 'Your Quizzo account.', styles: ['/css/pages/profile.css'] }) %>
     </head>
     <body class="quizzo-body">
-        <div class="home-shell">
-            <%- include('../../../partials/shared/header', { currentPath }) %>
-            <main class="account-page">
+        <div class="account-shell">
+            <header class="account-header">
+                <div class="account-header-inner">
+                    <a class="account-back" href="/home" aria-label="Back to home" title="Back to home"><i data-lucide="arrow-left" aria-hidden="true"></i></a>
+                    <h1>My Account</h1>
+                    <span aria-hidden="true"></span>
+                </div>
+            </header>
+            <div class="account-layout">
                 <aside class="account-sidebar" aria-label="Account settings">
                     <p class="account-sidebar-label">ACCOUNT SETTINGS</p>
-                    <a class="account-nav-item is-active" href="/profile" aria-current="page"
-                        ><i data-lucide="user-round"></i>Profile</a
-                    >
-                    <span
-                        class="account-nav-item is-unavailable"
-                        aria-disabled="true"
-                        title="Wallet is not available in this preview"
-                        ><i data-lucide="wallet"></i>Wallet</span
-                    >
-                    <span
-                        class="account-nav-item is-unavailable"
-                        aria-disabled="true"
-                        title="History is not available in this preview"
-                        ><i data-lucide="clock-3"></i>History</span
-                    >
-                    <span
-                        class="account-nav-item is-unavailable"
-                        aria-disabled="true"
-                        title="Feedback is not available in this preview"
-                        ><i data-lucide="message-square"></i>Feedback</span
-                    >
+                    <a class="account-nav-item is-active" href="/profile" aria-current="page"><i data-lucide="user-round"></i>Profile</a>
+                    <span class="account-nav-item is-unavailable" aria-disabled="true" title="Wallet is not available"><i data-lucide="wallet"></i>Wallet</span>
+                    <span class="account-nav-item is-unavailable" aria-disabled="true" title="History is not available"><i data-lucide="clock-3"></i>History</span>
+                    <span class="account-nav-item is-unavailable" aria-disabled="true" title="Feedback is not available"><i data-lucide="message-square"></i>Feedback</span>
                     <div class="account-sidebar-bottom">
-                        <span
-                            class="account-nav-item account-logout-link is-unavailable"
-                            aria-disabled="true"
-                            title="Logout is outside this frontend preview"
-                            ><i data-lucide="log-out"></i>Logout</span
-                        >
+                        <form action="/logout" method="post">
+                            <button class="account-nav-item account-logout-link" type="submit"><i data-lucide="log-out"></i>Logout</button>
+                        </form>
                     </div>
                 </aside>
-                <div class="account-content">
-                    <section class="account-card profile-summary">
-                        <div class="account-card-heading">
-                            <div>
-                                <h1>My Profile</h1>
-                                <p>Manage your account</p>
+                <main class="account-page">
+                    <div class="account-content">
+                        <section class="account-card profile-summary" aria-labelledby="profile-title">
+                            <div class="account-card-heading">
+                                <div><h2 id="profile-title">My Profile</h2><p>Manage your account</p></div>
+                                <a class="icon-action" href="/profile/edit" aria-label="Edit profile" title="Edit profile"><i data-lucide="pencil"></i></a>
                             </div>
-                            <a
-                                class="icon-action"
-                                href="/profile/edit"
-                                aria-label="Edit profile"
-                                title="Edit profile"
-                                ><i data-lucide="pencil"></i
-                            ></a>
-                        </div>
-                        <div class="profile-details">
-                            <div class="profile-avatar-wrap">
-                                <div
-                                    class="profile-avatar"
-                                    aria-label="Profile picture placeholder"
-                                >
-                                    <% if (profileData.profilePicture) { %>
-                                    <img class="profile-avatar-image" src="<%= profileData.profilePicture %>" alt="Profile picture" />
-                                    <% } else { %><i data-lucide="user-round"></i><% } %>
+                            <div class="profile-details">
+                                <div class="profile-avatar-wrap">
+                                    <div class="profile-avatar" aria-label="Profile picture">
+                                        <% if (profileData.profilePicture) { %>
+                                            <img class="profile-avatar-image" src="<%= profileData.profilePicture %>" alt="Profile picture" />
+                                        <% } else { %><i data-lucide="user-round"></i><% } %>
+                                    </div>
                                 </div>
-                                <button
-                                    class="avatar-camera"
-                                    type="button"
-                                    disabled
-                                    aria-label="Edit profile picture"
-                                    title="Image upload is not available"
-                                >
-                                    <i data-lucide="camera"></i>
-                                </button>
+                                <dl class="profile-fields">
+                                    <div><dt>Name</dt><dd><%= profileData.name || '—' %></dd></div>
+                                    <div><dt>Email</dt><dd><%= profileData.email || '—' %></dd></div>
+                                    <div><dt>Password</dt><dd aria-label="Password masked">••••••••</dd></div>
+                                </dl>
                             </div>
-                            <dl class="profile-fields">
-                                <div>
-                                    <dt>Name</dt>
-                                <dd><%= profileData.name || '—' %></dd>
-                                </div>
-                                <div>
-                                    <dt>Email</dt>
-                                <dd><%= profileData.email || '—' %></dd>
-                                </div>
-                                <div>
-                                    <dt>Password</dt>
-                                    <dd aria-label="Password masked">••••••••</dd>
-                                </div>
-                            </dl>
-                        </div>
-                    </section>
-                    <section class="referral-card" aria-labelledby="referral-title">
-                        <div>
-                            <p class="referral-eyebrow">INVITE FRIENDS</p>
-                            <h2 id="referral-title">Your referral code</h2>
-                            <p class="referral-note">Your account referral code</p>
-                        </div>
-                        <div class="referral-actions">
-                            <code id="referral-code"><%= profileData.referralCode || '—' %></code
-                            ><button class="profile-button-primary" type="button" data-copy-code>
-                                <i data-lucide="copy"></i>Copy Code
-                            </button>
-                        </div>
-                        <span
-                            class="copy-feedback"
-                            role="status"
-                            aria-live="polite"
-                            data-copy-feedback
-                        ></span>
-                    </section>
-                    <section class="performance-section">
-                        <div class="section-heading">
-                            <div>
-                                <h2>Performance</h2>
-                                <p>Based on your completed activity</p>
+                        </section>
+                        <section class="referral-card" aria-label="Personal referral code">
+                            <div class="referral-doodle-layer" aria-hidden="true">
+                                <svg class="referral-doodle referral-doodle--star" viewBox="0 0 36 36" focusable="false">
+                                    <path d="M18 2.5 21.7 14.3 33.5 18l-11.8 3.7L18 33.5l-3.7-11.8L2.5 18l11.8-3.7L18 2.5Z" />
+                                </svg>
+                                <svg class="referral-doodle referral-doodle--plus" viewBox="0 0 24 24" focusable="false">
+                                    <path d="M12 3v18M3 12h18" />
+                                </svg>
+                                <svg class="referral-doodle referral-doodle--dots" viewBox="0 0 72 36" focusable="false">
+                                    <circle cx="8" cy="22" r="4" />
+                                    <circle cx="27" cy="11" r="2.5" />
+                                    <circle cx="43" cy="24" r="5" />
+                                    <circle cx="63" cy="12" r="3" />
+                                </svg>
+                                <svg class="referral-doodle referral-doodle--swirl" viewBox="0 0 48 48" focusable="false">
+                                    <path d="M8 30c-5-8 2-21 12-20 9 1 12 12 5 17-5 4-11 0-8-5 2-3 6-2 6 1" />
+                                </svg>
+                                <svg class="referral-doodle referral-doodle--pink-spark" viewBox="0 0 28 28" focusable="false">
+                                    <path d="M14 2 16.5 11.5 26 14l-9.5 2.5L14 26l-2.5-9.5L2 14l9.5-2.5L14 2Z" />
+                                </svg>
+                                <svg class="referral-doodle referral-doodle--blue-x" viewBox="0 0 24 24" focusable="false">
+                                    <path d="m5 5 14 14M19 5 5 19" />
+                                </svg>
+                                <svg class="referral-doodle referral-doodle--amber-star" viewBox="0 0 24 24" focusable="false">
+                                    <path d="M12 1.5 14 9l7.5 3-7.5 3-2 7.5L9 15l-7.5-3L9 9l3-7.5Z" />
+                                </svg>
+                                <svg class="referral-doodle referral-doodle--teal-dots" viewBox="0 0 48 24" focusable="false">
+                                    <circle cx="5" cy="12" r="3" /><circle cx="24" cy="5" r="2.5" /><circle cx="42" cy="16" r="3.5" />
+                                </svg>
+                                <svg class="referral-doodle referral-doodle--pink-plus" viewBox="0 0 20 20" focusable="false">
+                                    <path d="M10 2v16M2 10h16" />
+                                </svg>
+                                <svg class="referral-doodle referral-doodle--purple-star" viewBox="0 0 20 20" focusable="false">
+                                    <path d="M10 1 12 8l7 2-7 2-2 7-2-7-7-2 7-2 2-7Z" />
+                                </svg>
+                                <svg class="referral-doodle referral-doodle--blue-dots" viewBox="0 0 40 20" focusable="false">
+                                    <circle cx="5" cy="10" r="2.5" /><circle cx="20" cy="5" r="2" /><circle cx="35" cy="13" r="3" />
+                                </svg>
                             </div>
-                            <span class="preview-badge">PREVIEW</span>
-                        </div>
-                        <div class="performance-grid">
-                            <article class="performance-card">
-                                <span class="performance-icon"
-                                    ><i data-lucide="list-checks"></i></span
-                                ><span class="performance-label">Quick Quiz Taken</span
-                                ><strong><%= performanceData.quizzes ?? '—' %></strong>
-                            </article>
-                            <article class="performance-card">
-                                <span class="performance-icon"><i data-lucide="trophy"></i></span
-                                ><span class="performance-label">Contest Attempted</span
-                                ><strong><%= performanceData.contests ?? '—' %></strong>
-                            </article>
-                            <article class="performance-card">
-                                <span class="performance-icon"
-                                    ><i data-lucide="badge-check"></i></span
-                                ><span class="performance-label">Certificates Earned</span
-                                ><strong><%= performanceData.certificates ?? '—' %></strong>
-                            </article>
-                        </div>
-                    </section>
-                    <div class="profile-shortcuts">
-                        <a href="/profile/edit"><i data-lucide="user-pen"></i>Edit profile</a
-                        ><a href="/profile/change-password"
-                            ><i data-lucide="key-round"></i>Change password</a
-                        >
+                            <div class="referral-content">
+                                <p class="referral-eyebrow">INVITE 0/3 FRIENDS TO GET ANY 1 CONTEST FOR FREE</p>
+                                <code id="referral-code"><%= profileData.referralCode || '—' %></code>
+                            </div>
+                            <button class="profile-button-primary" type="button" data-copy-code><i data-lucide="copy"></i>Copy Code</button>
+                        </section>
+                        <section class="performance-section" aria-labelledby="performance-title">
+                            <div class="section-heading"><h2 id="performance-title">Performance</h2></div>
+                            <div class="performance-grid">
+                                <article class="performance-card"><span class="performance-icon"><i data-lucide="list-checks"></i></span><span class="performance-label">Quick Quiz Taken</span><strong><%= performanceData.quizzes ?? 0 %></strong></article>
+                                <article class="performance-card"><span class="performance-icon"><i data-lucide="trophy"></i></span><span class="performance-label">Contest Attempted</span><strong><%= performanceData.contests ?? 0 %></strong></article>
+                                <article class="performance-card"><span class="performance-icon"><i data-lucide="badge-check"></i></span><span class="performance-label">Certificates Earned</span><strong><%= performanceData.certificates ?? 0 %></strong></article>
+                            </div>
+                        </section>
                     </div>
-                </div>
-            </main>
-            <%- include('../../../partials/shared/footer') %>
+                </main>
+            </div>
         </div>
-        <%- include('../../../partials/shared/scripts', { scripts: ['/js/shared/navbar.js', '/js/pages/profile.js'] }) %>
+        <%- include('../../../partials/shared/scripts', { scripts: [] }) %>
+        <script type="module" src="/js/pages/profile.js"></script>
     </body>
 </html>

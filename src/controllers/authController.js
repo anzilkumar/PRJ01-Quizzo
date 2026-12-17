@@ -1,13 +1,21 @@
 import bcrypt from "bcrypt";
 import { createHash } from "node:crypto";
+
 import User from "../models/user.js";
-import { validateSignup } from "../validators/signupValidation.js";
+
+import { normalizeName, validateName, validatePassword, validatePasswordConfirmation, validateSignup } from "../validators/signupValidation.js";
+
+import { AUTH_COOKIE_NAME, createAuthToken, getAuthCookieMaxAge, getAuthCookieOptions, } from "../utils/authToken.js";
+
 import { cancelOtp, createEmailVerificationOtp, ensureEmailVerificationOtp, getOtpState, resendOtp, verifyEmailOtp, } from "../services/otp.js";
-import { AUTH_COOKIE_NAME, createAuthToken, getAuthCookieMaxAge, getAuthCookieOptions } from "../utils/authToken.js";
 import { ensurePersonalReferralCode } from "../services/referralCode.js";
 import { updateUserLastLogin } from "../services/userAuth.js";
 
-const getEmailOtpFlowCookie = (email) => `quizzo_email_otp_${createHash("sha256").update(typeof email === "string" ? email.trim().toLowerCase() : "").digest("hex").slice(0, 16)}`;
+const getEmailOtpFlowCookie = (email) =>
+    `quizzo_email_otp_${createHash("sha256")
+        .update(typeof email === "string" ? email.trim().toLowerCase() : "")
+        .digest("hex")
+        .slice(0, 16)}`;
 const otpFlowCookieOptions = () => ({
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -15,7 +23,13 @@ const otpFlowCookieOptions = () => ({
     path: "/",
     maxAge: 15 * 60 * 1000,
 });
-const getCookie = (req, name) => req.headers.cookie?.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1) || "";
+
+const getCookie = (req, name) =>
+    req.headers.cookie
+        ?.split(";")
+        .map((part) => part.trim())
+        .find((part) => part.startsWith(`${name}=`))
+        ?.slice(name.length + 1) || "";
 
 const getLogin = (req, res) => {
     res.render("pages/user/auth/login");
@@ -40,12 +54,18 @@ const postLogin = async (req, res) => {
         });
     };
     const email =
-        typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+        typeof req.body?.email === "string"
+            ? req.body.email.trim().toLowerCase()
+            : "";
     const password =
         typeof req.body?.password === "string" ? req.body.password : "";
 
     if (!email || !password) {
-        return sendLoginError(400, "Email address and password are required.", email);
+        return sendLoginError(
+            400,
+            "Email address and password are required.",
+            email,
+        );
     }
 
     try {
@@ -59,13 +79,20 @@ const postLogin = async (req, res) => {
             );
         }
 
-        if (!user.password || !(await bcrypt.compare(password, user.password))) {
+        if (
+            !user.password ||
+            !(await bcrypt.compare(password, user.password))
+        ) {
             return sendLoginError(401, "Invalid email or password.", email);
         }
 
         if (user.status === "pending" && !user.isEmailVerified) {
             const flowToken = await ensureEmailVerificationOtp(user);
-            res.cookie(getEmailOtpFlowCookie(email), flowToken, otpFlowCookieOptions());
+            res.cookie(
+                getEmailOtpFlowCookie(email),
+                flowToken,
+                otpFlowCookieOptions(),
+            );
             if (wantsJson) {
                 return res.json({
                     success: true,
@@ -77,9 +104,14 @@ const postLogin = async (req, res) => {
         }
 
         if (user.status !== "active") {
-            return sendLoginError(403, "This account is not eligible to sign in.", email);
+            return sendLoginError(
+                403,
+                "This account is not eligible to sign in.",
+                email,
+            );
         }
 
+        await ensurePersonalReferralCode(user._id);
         await updateUserLastLogin(user._id);
         res.cookie(AUTH_COOKIE_NAME, createAuthToken(user), {
             ...getAuthCookieOptions(),
@@ -90,7 +122,11 @@ const postLogin = async (req, res) => {
         }
         return res.redirect("/home");
     } catch {
-        return sendLoginError(500, "Unable to sign in right now. Please try again.", email);
+        return sendLoginError(
+            500,
+            "Unable to sign in right now. Please try again.",
+            email,
+        );
     }
 };
 
@@ -129,7 +165,11 @@ const postSignup = async (req, res) => {
         // 5. Generate and send verification OTP
         try {
             const flowToken = await createEmailVerificationOtp(user);
-            res.cookie(getEmailOtpFlowCookie(values.email), flowToken, otpFlowCookieOptions());
+            res.cookie(
+                getEmailOtpFlowCookie(values.email),
+                flowToken,
+                otpFlowCookieOptions(),
+            );
         } catch (error) {
             // Remove the pending account if OTP initiation fails.
             try {
@@ -172,11 +212,27 @@ const getVerifyEmail = (req, res) => {
 const getEmailOtpState = async (req, res) => {
     const startedAt = Date.now();
     try {
-        const state = await getOtpState(req.query.email, "email-verification", getCookie(req, getEmailOtpFlowCookie(req.query.email)));
+        const state = await getOtpState(
+            req.query.email,
+            "email-verification",
+            getCookie(req, getEmailOtpFlowCookie(req.query.email)),
+        );
         const serverTime = Date.now();
-        return res.json({ success: true, state: { ...state, serverTime: new Date(serverTime).toISOString(), serverProcessingMs: serverTime - startedAt } });
+        return res.json({
+            success: true,
+            state: {
+                ...state,
+                serverTime: new Date(serverTime).toISOString(),
+                serverProcessingMs: serverTime - startedAt,
+            },
+        });
     } catch {
-        return res.status(500).json({ success: false, message: "Unable to load verification status." });
+        return res
+            .status(500)
+            .json({
+                success: false,
+                message: "Unable to load verification status.",
+            });
     }
 };
 
@@ -184,21 +240,51 @@ const postResendEmailOtp = async (req, res) => {
     const startedAt = Date.now();
     try {
         const email = req.body?.email;
-        const result = await resendOtp(email, "email-verification", getCookie(req, getEmailOtpFlowCookie(email)));
-        if (result.success && result.flowToken) res.cookie(getEmailOtpFlowCookie(email), result.flowToken, otpFlowCookieOptions());
+        const result = await resendOtp(
+            email,
+            "email-verification",
+            getCookie(req, getEmailOtpFlowCookie(email)),
+        );
+        if (result.success && result.flowToken)
+            res.cookie(
+                getEmailOtpFlowCookie(email),
+                result.flowToken,
+                otpFlowCookieOptions(),
+            );
         const { flowToken, ...response } = result;
         const serverTime = Date.now();
-        return res.status(result.success ? 200 : result.status).json({ ...response, serverTime: new Date(serverTime).toISOString(), serverProcessingMs: serverTime - startedAt });
+        return res
+            .status(result.success ? 200 : result.status)
+            .json({
+                ...response,
+                serverTime: new Date(serverTime).toISOString(),
+                serverProcessingMs: serverTime - startedAt,
+            });
     } catch {
-        return res.status(503).json({ success: false, message: "Unable to send a new verification code. Your current code remains valid." });
+        return res
+            .status(503)
+            .json({
+                success: false,
+                message:
+                    "Unable to send a new verification code. Your current code remains valid.",
+            });
     }
 };
 
 const postCancelEmailOtp = async (req, res) => {
     try {
         const email = req.body?.email;
-        await cancelOtp(email, "email-verification", getCookie(req, getEmailOtpFlowCookie(email)));
-        res.clearCookie(getEmailOtpFlowCookie(email), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/" });
+        await cancelOtp(
+            email,
+            "email-verification",
+            getCookie(req, getEmailOtpFlowCookie(email)),
+        );
+        res.clearCookie(getEmailOtpFlowCookie(email), {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "strict",
+            path: "/",
+        });
         return res.json({ success: true });
     } catch {
         return res.status(500).json({ success: false });
@@ -238,7 +324,12 @@ const postVerifyEmail = async (req, res) => {
             ...getAuthCookieOptions(),
             maxAge: getAuthCookieMaxAge(),
         });
-        res.clearCookie(getEmailOtpFlowCookie(normalizedEmail), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/" });
+        res.clearCookie(getEmailOtpFlowCookie(normalizedEmail), {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "strict",
+            path: "/",
+        });
 
         return res.status(200).json({
             success: true,
@@ -274,12 +365,10 @@ const getQuiz = (req, res) => {
 };
 
 const getProfile = async (req, res) => {
-    const referralCode = req.user.referralCode || await ensurePersonalReferralCode(req.user._id);
     res.render("pages/user/profile/main-hero", {
         currentPath: "/profile",
         profile: {
             ...req.user,
-            referralCode,
             performance: {
                 quizzes: req.user.performance?.quickQuizzesTaken ?? 0,
                 contests: req.user.performance?.contestsAttempted ?? 0,
@@ -293,18 +382,27 @@ const getEditProfile = (req, res) => {
     res.render("pages/user/profile/edit-profile", {
         currentPath: "/profile/edit",
         profile: req.user,
+        pendingEmail:
+            typeof req.query?.pendingEmail === "string"
+                ? req.query.pendingEmail
+                : "",
+        resumeEmail:
+            typeof req.query?.pendingEmail === "string"
+                ? req.query.pendingEmail
+                : "",
+        resumeEmailChange: req.query?.resumeEmailChange === "1",
+        operationSuccess: req.query?.accountSuccess === "email" ? "Your email address has been updated." : req.query?.accountSuccess === "password" ? "Your password has been changed." : "",
     });
 };
 
 const postEditProfile = async (req, res) => {
-    const name = typeof req.body?.name === "string"
-        ? req.body.name.trim().replace(/ +/g, " ")
-        : "";
-    if (!/^[A-Za-z]{3,50}(?: [A-Za-z]+)*$/.test(name)) {
+    const name = normalizeName(req.body?.name);
+    const nameError = validateName(name);
+    if (nameError) {
         return res.status(400).json({
             success: false,
-            message: "Please enter a name using 3–50 English letters, with single spaces between words.",
-            errors: { name: "Enter a valid name between 3 and 50 characters." },
+            message: nameError,
+            errors: { name: nameError },
         });
     }
 
@@ -312,12 +410,31 @@ const postEditProfile = async (req, res) => {
         const user = await User.findOneAndUpdate(
             { _id: req.user._id, status: "active", isEmailVerified: true },
             { $set: { name } },
-            { new: true, runValidators: true, select: "name email profilePicture referralCode walletBalance performance" },
+            {
+                new: true,
+                runValidators: true,
+                select: "name email profilePicture referralCode walletBalance performance",
+            },
         ).lean();
-        if (!user) return res.status(404).json({ success: false, message: "Your account could not be found." });
-        return res.json({ success: true, message: "Profile updated successfully.", user });
+        if (!user)
+            return res
+                .status(404)
+                .json({
+                    success: false,
+                    message: "Your account could not be found.",
+                });
+        return res.json({
+            success: true,
+            message: "Profile updated successfully.",
+            user,
+        });
     } catch {
-        return res.status(500).json({ success: false, message: "Unable to update your profile right now." });
+        return res
+            .status(500)
+            .json({
+                success: false,
+                message: "Unable to update your profile right now.",
+            });
     }
 };
 
@@ -325,6 +442,104 @@ const getProfileChangePassword = (req, res) => {
     res.render("pages/user/profile/change-password", {
         currentPath: "/profile/change-password",
     });
+};
+
+const postProfileChangePassword = async (req, res) => {
+    const currentPassword =
+        typeof req.body?.currentPassword === "string"
+            ? req.body.currentPassword
+            : "";
+    const newPassword =
+        typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+    const confirmPassword =
+        typeof req.body?.confirmPassword === "string"
+            ? req.body.confirmPassword
+            : "";
+    if (!currentPassword)
+        return res
+            .status(400)
+            .json({
+                success: false,
+                field: "currentPassword",
+                message: "Enter your current password.",
+            });
+    const passwordError = validatePassword(newPassword);
+    if (passwordError)
+        return res
+            .status(400)
+            .json({
+                success: false,
+                field: "newPassword",
+                message: passwordError,
+            });
+    const confirmationError = validatePasswordConfirmation(confirmPassword, newPassword);
+    if (confirmationError)
+        return res
+            .status(400)
+            .json({
+                success: false,
+                field: "confirmPassword",
+                message: confirmationError,
+            });
+    try {
+        const user = await User.findOne({
+            _id: req.user._id,
+            status: "active",
+            isEmailVerified: true,
+        }).select("+password");
+        if (!user?.password)
+            return res
+                .status(400)
+                .json({
+                    success: false,
+                    field: "currentPassword",
+                    message: "This account does not have a password to change.",
+                });
+        if (!(await bcrypt.compare(currentPassword, user.password)))
+            return res
+                .status(400)
+                .json({
+                    success: false,
+                    field: "currentPassword",
+                    message: "Your current password is incorrect.",
+                });
+        if (currentPassword === newPassword)
+            return res
+                .status(400)
+                .json({
+                    success: false,
+                    field: "newPassword",
+                    message:
+                        "Choose a password different from your current password.",
+                });
+        const password = await bcrypt.hash(newPassword, 12);
+        const changedAt = new Date();
+        const result = await User.updateOne(
+            { _id: user._id, password: user.password, status: "active" },
+            { $set: { password, passwordChangedAt: changedAt } },
+        );
+        if (result.modifiedCount !== 1)
+            return res
+                .status(409)
+                .json({
+                    success: false,
+                    message:
+                        "Your password changed during this request. Reload and try again.",
+                });
+        return res.json({
+            success: true,
+            message: "Your password has been updated.",
+            redirect: "/profile/edit?accountSuccess=password",
+        });
+    } catch {
+        return res
+            .status(500)
+            .json({
+                success: false,
+                message:
+                    "Unable to update your password right now. Please try again.",
+            });
+    }
 };
 
 const logout = (req, res) => {
@@ -349,5 +564,6 @@ export default {
     getEditProfile,
     postEditProfile,
     getProfileChangePassword,
+    postProfileChangePassword,
     logout,
 };

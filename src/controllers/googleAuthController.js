@@ -1,9 +1,12 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 
 import { getAuthenticatedUser } from "../middlewares/requireUser.js";
+
 import { AUTH_COOKIE_NAME, createAuthToken, getAuthCookieMaxAge, getAuthCookieOptions, } from "../utils/authToken.js";
+
 import { createGoogleOAuthClient, GOOGLE_STATE_COOKIE, GOOGLE_STATE_MAX_AGE_MS, resolveGoogleUser, validateGoogleIdentity, } from "../services/googleAuth.js";
 import { updateUserLastLogin } from "../services/userAuth.js";
+import { ensurePersonalReferralCode } from "../services/referralCode.js";
 
 const getFlow = (value) => (value === "signup" || value === "login" ? value : null);
 const getReturnPath = (flow) => (flow === "signup" ? "/signup" : "/");
@@ -104,6 +107,7 @@ const googleCallback = async (req, res, next) => {
 
         const identity = validateGoogleIdentity(payload);
         const user = await resolveGoogleUser(identity, flow);
+        await ensurePersonalReferralCode(user._id);
         await updateUserLastLogin(user._id);
         res.cookie(AUTH_COOKIE_NAME, createAuthToken(user), {
             ...getAuthCookieOptions(),

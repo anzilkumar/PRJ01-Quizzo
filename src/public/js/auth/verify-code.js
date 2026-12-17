@@ -5,13 +5,17 @@ const error = document.getElementById("otp-code-error");
 const emailDisplay = document.getElementById("recovery-email-display");
 const resendButton = document.querySelector(".resend-code-button");
 const backLink = document.querySelector(".verify-back-button");
+const recoveryPage = document.querySelector("[data-reset-context]");
+const profileContext = recoveryPage?.dataset.resetContext === "profile";
 
 let recoveryEmail = "";
 let resending = false;
 let resendAvailableAtMs = 0;
 let resendTimer;
 try {
-    recoveryEmail = sessionStorage.getItem(transferKey) || "";
+    recoveryEmail = profileContext
+        ? (recoveryPage.dataset.recoveryEmail || "").trim().toLowerCase()
+        : sessionStorage.getItem(transferKey) || "";
     if (recoveryEmail && emailDisplay) emailDisplay.textContent = recoveryEmail;
 } catch {
     // The verification form can still report a missing request context.

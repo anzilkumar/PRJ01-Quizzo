@@ -14,8 +14,11 @@ const userSchema = new mongoose.Schema(
             unique: true,
             lowercase: true,
             trim: true,
-            immutable: true,
         },
+
+        emailChangeOperationId: { type: String, default: null, select: false },
+        emailChangeOperationExpiresAt: { type: Date, default: null, select: false },
+        emailChangeProposedEmail: { type: String, default: null, lowercase: true, trim: true, select: false },
 
         password: {
             type: String,
@@ -110,13 +113,7 @@ const userSchema = new mongoose.Schema(
     { timestamps: true },
 );
 
-userSchema.index(
-    { referralCode: 1 },
-    {
-        unique: true,
-        partialFilterExpression: { referralCode: { $type: "string" } },
-    },
-);
+userSchema.index({ referralCode: 1 }, { unique: true, partialFilterExpression: { referralCode: { $type: "string" } } });
 
 const User = mongoose.model("User", userSchema);
 

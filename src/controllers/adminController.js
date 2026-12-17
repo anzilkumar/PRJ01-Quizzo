@@ -1,10 +1,14 @@
 import bcrypt from "bcrypt";
+
 import Admin from "../models/admin.js";
 import User from "../models/user.js";
+
+import { validatePassword } from "../validators/signupValidation.js";
+
+import { ADMIN_COOKIE_NAME, ADMIN_RECOVERY_COOKIE, ADMIN_RESET_COOKIE, adminAuthCookieMaxAge, adminCookieOptions, adminFlowCookieOptions, adminResetCookieOptions, clearAdminCookie, createAdminAuthToken, readCookie, } from "../utils/adminAuthToken.js";
+
 import { getAdminByEmail, validateEmail } from "../services/adminAuth.js";
 import { completeAdminForgotPasswordReset, createAdminForgotPasswordOtp, getAdminForgotPasswordOtpState, hasValidAdminForgotPasswordAuthorization, resendAdminForgotPasswordOtp, verifyAdminForgotPasswordOtp, } from "../services/otp.js";
-import { validatePassword } from "../validators/signupValidation.js";
-import { ADMIN_COOKIE_NAME, ADMIN_RECOVERY_COOKIE, ADMIN_RESET_COOKIE, adminAuthCookieMaxAge, adminCookieOptions, adminFlowCookieOptions, adminResetCookieOptions, clearAdminCookie, createAdminAuthToken, readCookie, } from "../utils/adminAuthToken.js";
 
 const sendError = (res, status, message) =>
     res.status(status).json({ success: false, message });
@@ -20,22 +24,24 @@ const postLogin = async (req, res) => {
             : "";
     const password =
         typeof req.body?.password === "string" ? req.body.password : "";
-    const rememberMe = req.body?.rememberMe === true || req.body?.rememberMe === "on";
+    const rememberMe =
+        req.body?.rememberMe === true || req.body?.rememberMe === "on";
     try {
         const emailError = validateEmail(email);
         if (emailError) return sendError(res, 400, emailError);
         const admin = await getAdminByEmail(email, { includePassword: true });
-        if (
-            !admin ||
-            !(await bcrypt.compare(password, admin.password))
-        )
+        if (!admin || !(await bcrypt.compare(password, admin.password)))
             return sendError(res, 401, "Invalid email or password.");
         admin.lastLoginAt = new Date();
         await admin.save();
-        res.cookie(ADMIN_COOKIE_NAME, createAdminAuthToken(admin, { rememberMe }), {
-            ...adminCookieOptions(),
-            maxAge: adminAuthCookieMaxAge(rememberMe),
-        });
+        res.cookie(
+            ADMIN_COOKIE_NAME,
+            createAdminAuthToken(admin, { rememberMe }),
+            {
+                ...adminCookieOptions(),
+                maxAge: adminAuthCookieMaxAge(rememberMe),
+            },
+        );
         return res.json({ success: true, redirect: "/admin/dashboard" });
     } catch {
         return sendError(
@@ -54,9 +60,7 @@ const postProfilePassword = async (req, res) => {
     if (passwordError) return sendError(res, 400, passwordError);
     if (newPassword !== confirmPassword)
         return sendError(res, 400, "Passwords do not match.");
-    const admin = await Admin.findById(req.admin.id).select(
-        "+password",
-    );
+    const admin = await Admin.findById(req.admin.id).select("+password");
     if (
         !admin ||
         !(await bcrypt.compare(currentPassword || "", admin.password))
@@ -80,12 +84,21 @@ const postForgotPassword = async (req, res) => {
             : "";
     const emailError = validateEmail(email);
     if (emailError) return sendError(res, 400, emailError);
-    const generic = { success: true, message: "If an eligible admin account exists for this email, a recovery code has been sent.", redirect: "/admin/verify-code" };
+    const generic = {
+        success: true,
+        message:
+            "If an eligible admin account exists for this email, a recovery code has been sent.",
+        redirect: "/admin/verify-code",
+    };
     try {
         const admin = await Admin.findOne({ email });
         if (admin) {
             const flowToken = await createAdminForgotPasswordOtp(admin);
-            res.cookie(ADMIN_RECOVERY_COOKIE, flowToken, adminFlowCookieOptions());
+            res.cookie(
+                ADMIN_RECOVERY_COOKIE,
+                flowToken,
+                adminFlowCookieOptions(),
+            );
         } else {
             res.clearCookie(ADMIN_RECOVERY_COOKIE, adminFlowCookieOptions());
         }
@@ -97,30 +110,65 @@ const postForgotPassword = async (req, res) => {
 
 const postResendCode = async (req, res) => {
     try {
-        const result = await resendAdminForgotPasswordOtp(req.body?.email, readCookie(req, ADMIN_RECOVERY_COOKIE));
+        const result = await resendAdminForgotPasswordOtp(
+            req.body?.email,
+            readCookie(req, ADMIN_RECOVERY_COOKIE),
+        );
         return res.status(result.success ? 200 : result.status).json(result);
-    } catch { return sendError(res, 503, "Unable to send a new recovery code. Please try again."); }
+    } catch {
+        return sendError(
+            res,
+            503,
+            "Unable to send a new recovery code. Please try again.",
+        );
+    }
 };
 
 const getVerifyCodeState = async (req, res) => {
     try {
-        const state = await getAdminForgotPasswordOtpState(req.query?.email, readCookie(req, ADMIN_RECOVERY_COOKIE));
+        const state = await getAdminForgotPasswordOtpState(
+            req.query?.email,
+            readCookie(req, ADMIN_RECOVERY_COOKIE),
+        );
         return res.json({ success: true, state });
-    } catch { return sendError(res, 503, "Unable to load recovery status. Please try again."); }
+    } catch {
+        return sendError(
+            res,
+            503,
+            "Unable to load recovery status. Please try again.",
+        );
+    }
 };
 
 const postVerifyCode = async (req, res) => {
     const otp = Array.isArray(req.body?.otp)
         ? req.body.otp.join("")
         : String(req.body?.otp || "");
-    const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const email =
+        typeof req.body?.email === "string"
+            ? req.body.email.trim().toLowerCase()
+            : "";
     try {
-        const result = await verifyAdminForgotPasswordOtp(email, otp, readCookie(req, ADMIN_RECOVERY_COOKIE));
+        const result = await verifyAdminForgotPasswordOtp(
+            email,
+            otp,
+            readCookie(req, ADMIN_RECOVERY_COOKIE),
+        );
         if (!result.success) return sendError(res, 400, result.message);
         res.clearCookie(ADMIN_RECOVERY_COOKIE, adminFlowCookieOptions());
-        res.cookie(ADMIN_RESET_COOKIE, result.resetToken, adminResetCookieOptions());
+        res.cookie(
+            ADMIN_RESET_COOKIE,
+            result.resetToken,
+            adminResetCookieOptions(),
+        );
         return res.json({ success: true, redirect: "/admin/change-password" });
-    } catch { return sendError(res, 500, "Unable to verify your code right now. Please try again."); }
+    } catch {
+        return sendError(
+            res,
+            500,
+            "Unable to verify your code right now. Please try again.",
+        );
+    }
 };
 
 const postResetPassword = async (req, res) => {
@@ -132,19 +180,41 @@ const postResetPassword = async (req, res) => {
     if (newPassword !== confirmPassword)
         return sendError(res, 400, "Passwords do not match.");
     try {
-        const reset = await completeAdminForgotPasswordReset(readCookie(req, ADMIN_RESET_COOKIE), newPassword);
-        if (!reset) return sendError(res, 403, "Password reset authorization is invalid or expired. Please request a new code.");
+        const reset = await completeAdminForgotPasswordReset(
+            readCookie(req, ADMIN_RESET_COOKIE),
+            newPassword,
+        );
+        if (!reset)
+            return sendError(
+                res,
+                403,
+                "Password reset authorization is invalid or expired. Please request a new code.",
+            );
         res.clearCookie(ADMIN_RESET_COOKIE, adminResetCookieOptions());
         res.clearCookie(ADMIN_RECOVERY_COOKIE, adminFlowCookieOptions());
-        return res.json({ success: true, message: "Your password has been reset successfully.", redirect: "/admin" });
-    } catch { return sendError(res, 500, "Unable to reset your password right now. Please try again."); }
+        return res.json({
+            success: true,
+            message: "Your password has been reset successfully.",
+            redirect: "/admin",
+        });
+    } catch {
+        return sendError(
+            res,
+            500,
+            "Unable to reset your password right now. Please try again.",
+        );
+    }
 };
 
 const requireResetAuthorization = async (req, res, next) => {
     try {
-        const valid = await hasValidAdminForgotPasswordAuthorization(readCookie(req, ADMIN_RESET_COOKIE));
+        const valid = await hasValidAdminForgotPasswordAuthorization(
+            readCookie(req, ADMIN_RESET_COOKIE),
+        );
         return valid ? next() : res.redirect("/admin/forgot-password");
-    } catch (error) { return next(error); }
+    } catch (error) {
+        return next(error);
+    }
 };
 
 const forgotPassword = (req, res) => {
@@ -168,7 +238,11 @@ const profile = async (req, res) => {
             eyebrow: "ACCOUNT SETTINGS",
             intro: "Manage your admin account details.",
         },
-        adminProfile: { name: admin.name, email: admin.email, initials: admin.name?.[0]?.toUpperCase() || "A" },
+        adminProfile: {
+            name: admin.name,
+            email: admin.email,
+            initials: admin.name?.[0]?.toUpperCase() || "A",
+        },
     });
 };
 

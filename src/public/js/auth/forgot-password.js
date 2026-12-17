@@ -5,7 +5,9 @@ const transferKey = "quizzo-recovery-email";
 const email = document.getElementById("forgot-email");
 const form = document.getElementById("forgot-password-form");
 
-if (email) {
+if (email?.readOnly) {
+    try { sessionStorage.removeItem(transferKey); } catch {}
+} else if (email) {
     try {
         const transferredEmail = sessionStorage.getItem(transferKey);
         sessionStorage.removeItem(transferKey);

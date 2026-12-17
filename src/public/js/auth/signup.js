@@ -2,6 +2,7 @@ import {
     validateFullName,
     validateEmail,
     normalizeEmail,
+    normalizeName,
     validateSignupPassword,
 } from "../utils/validators.js";
 
@@ -20,7 +21,7 @@ if (form) {
     const referralCode = form.elements.referralCode;
     const button = document.getElementById("btn-signup");
     const validateName = bindFieldValidation(name, validateFullName, {
-        normalize: (value) => value.replace(/ {2,}/g, " "),
+        normalize: normalizeName,
     });
     const validateEmailField = bindFieldValidation(email, validateEmail, {
         normalize: normalizeEmail,
