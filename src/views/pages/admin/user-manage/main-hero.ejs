@@ -1,28 +1,28 @@
 <%- include('../../../partials/admin/admin-start', { page }) %>
 <div class="users-page">
     <% const userRows = typeof users !== 'undefined' && Array.isArray(users) ? users : []; %>
-    <% const activeUsers = userRows.filter((user) => user.status === 'active').length; %>
-    <% const suspendedUsers = userRows.filter((user) => user.status === 'suspended').length; %>
+    <% const stats = typeof statistics !== 'undefined' ? statistics : {total:0,active:0,suspended:0}; const listingData = typeof listing !== 'undefined' ? listing : {search:'',status:'',sortBy:'createdAt',order:'desc',page:1,limit:8,total:0,totalPages:1}; %>
+    <% const statusOptions = [{ value: "", label: "All statuses" }, { value: "active", label: "Active" }, { value: "deactivated", label: "Inactive" }, { value: "suspended", label: "Suspended" }]; %>
     <section class="stat-grid users-stats" aria-label="User statistics">
         <article class="stat-card">
             <div class="stat-top">
                 <span>TOTAL USERS</span><i data-lucide="users-round" aria-hidden="true"></i>
             </div>
-            <strong class="users-stat-value"><%= userRows.length %></strong>
+            <strong class="users-stat-value"><%= stats.total %></strong>
             <div class="stat-bottom"><span>Growth information unavailable</span></div>
         </article>
         <article class="stat-card">
             <div class="stat-top">
                 <span>ACTIVE USERS</span><i data-lucide="user-round-check" aria-hidden="true"></i>
             </div>
-            <strong class="users-stat-value"><%= activeUsers %></strong>
+            <strong class="users-stat-value"><%= stats.active %></strong>
             <div class="stat-bottom"><span>Active user percentage unavailable</span></div>
         </article>
         <article class="stat-card">
             <div class="stat-top">
                 <span>SUSPENDED USERS</span><i data-lucide="user-round-x" aria-hidden="true"></i>
             </div>
-            <strong class="users-stat-value"><%= suspendedUsers %></strong>
+            <strong class="users-stat-value"><%= stats.suspended %></strong>
             <div class="stat-bottom"><span>Review information unavailable</span></div>
         </article>
     </section>
@@ -35,24 +35,18 @@
                     type="search"
                     placeholder="Search by name or email…"
                     aria-label="Search users by name or email"
+                    value="<%= listingData.search %>"
                 />
             </label>
             <details class="filter-select users-status-filter" data-users-status-menu>
                 <summary aria-label="Select user status" aria-haspopup="menu" aria-expanded="false">
-                    <span data-users-status-label>All statuses</span>
+                    <span data-users-status-label><%= statusOptions.find(option => option.value === listingData.status)?.label || "All statuses" %></span>
                     <i data-lucide="chevron-down" aria-hidden="true"></i>
                 </summary>
                 <div class="users-status-options" role="menu" aria-label="User status options">
-                    <button type="button" role="menuitemradio" aria-checked="true">
-                        All statuses
-                    </button>
-                    <button type="button" role="menuitemradio" aria-checked="false">Active</button>
-                    <button type="button" role="menuitemradio" aria-checked="false">
-                        Inactive
-                    </button>
-                    <button type="button" role="menuitemradio" aria-checked="false">
-                        Suspended
-                    </button>
+                    <% statusOptions.forEach(option => { %>
+                    <button type="button" role="menuitemradio" data-status="<%= option.value %>" aria-checked="<%= listingData.status === option.value %>"><%= option.label %></button>
+                    <% }); %>
                 </div>
             </details>
         </div>
@@ -66,15 +60,15 @@
                         <th scope="col">QUIZZES</th>
                         <th scope="col">CONTESTS</th>
                         <th scope="col">CERTIFICATES</th>
-                        <th scope="col"><span class="sr-only">Actions</span></th>
+                        <th scope="col" class="users-actions-heading"><span class="sr-only">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     <% if (userRows.length) { %>
                     <% userRows.forEach((user) => { %>
                     <% const userStatus = user.status || 'Unknown'; %>
-                    <% const statusClass = userStatus.toLowerCase() === 'active' ? 'active' : userStatus.toLowerCase() === 'suspended' ? 'suspended' : ''; %>
-                    <tr>
+                    <% const statusClass = userStatus.toLowerCase() === 'active' ? 'active' : userStatus.toLowerCase() === 'suspended' ? 'suspended' : userStatus.toLowerCase() === 'deactivated' ? 'inactive' : ''; %>
+                    <tr class="users-data-row" tabindex="0" data-profile-href="/admin/users/<%= encodeURIComponent(user.id) %>">
                         <td>
                             <div class="user-identity">
                                 <strong><%= user.name || '—' %></strong>
@@ -83,7 +77,7 @@
                         </td>
                         <td>
                             <span class="status-pill <%= statusClass %>"
-                                ><span></span><%= userStatus %></span
+                                ><span></span><%= statusClass === 'inactive' ? 'Inactive' : userStatus %></span
                             >
                         </td>
                         <td><%= typeof user.quizzes !== 'undefined' ? user.quizzes : '—' %></td>
@@ -93,7 +87,8 @@
                             <button
                                 class="icon-button row-menu"
                                 type="button"
-                                aria-label="Actions for <%= user.name || 'user' %>"
+                                data-user-row-menu data-name="<%= user.name || '' %>" data-email="<%= user.email || '' %>" data-status="<%= user.status || '' %>"
+                                aria-label="Actions for <%= user.name || 'user' %>" aria-expanded="false"
                             >
                                 <i data-lucide="ellipsis" aria-hidden="true"></i>
                             </button>
@@ -102,13 +97,14 @@
                     <% }); %>
                     <% } else { %>
                     <tr>
-                        <td colspan="6">
+                        <td colspan="6" class="users-empty-cell">
                             <div class="users-empty-state">
                                 <span class="users-empty-icon"
                                     ><i data-lucide="users-round" aria-hidden="true"></i
                                 ></span>
-                                <strong>No registered users yet</strong>
-                                <span>Users will appear here after they verify their email.</span>
+                                <strong>No users match your filters</strong>
+                                <p class="users-empty-helper">Try adjusting your search or filters.</p>
+                                <button class="button button-quiet" type="button" data-clear-filters>Clear filters</button>
                             </div>
                         </td>
                     </tr>
@@ -118,13 +114,13 @@
         </div>
 
         <div class="table-bottom users-table-bottom">
-            <span><%= userRows.length ? 'User list' : 'No registered users' %></span>
-            <nav class="pagination users-pagination" aria-label="User list pagination">
-                <button class="page-button" type="button" aria-label="Previous page" disabled>
+            <span>Showing <% if (userRows.length && listingData.total > listingData.limit) { %><%= (listingData.page - 1) * listingData.limit + 1 %>–<%= Math.min(listingData.page * listingData.limit, listingData.total) %><% } else { %><%= userRows.length %><% } %> of <%= listingData.total %> users</span>
+            <nav class="pagination users-pagination" aria-label="User list pagination" data-current-page="<%= listingData.page %>">
+                <button class="page-button" type="button" aria-label="Previous page" data-page-step="-1" <%= listingData.page <= 1 ? 'disabled' : '' %>>
                     <i data-lucide="chevron-left" aria-hidden="true"></i>
                 </button>
-                <span class="users-page-indicator" aria-label="Current page unavailable">—</span>
-                <button class="page-button" type="button" aria-label="Next page" disabled>
+                <span class="users-page-indicator" role="status" aria-live="polite" aria-label="Page <%= listingData.page %> of <%= listingData.totalPages %>"><span class="pager-current"><%= listingData.page %></span><span class="pager-total"> / <%= listingData.totalPages %></span></span>
+                <button class="page-button" type="button" aria-label="Next page" data-page-step="1" <%= listingData.page >= listingData.totalPages ? 'disabled' : '' %>>
                     <i data-lucide="chevron-right" aria-hidden="true"></i>
                 </button>
             </nav>
@@ -133,26 +129,74 @@
 </div>
 <script>
     (() => {
+        const params = new URLSearchParams(window.location.search);
+        const apply = (changes) => { Object.entries(changes).forEach(([key,value]) => value ? params.set(key,value) : params.delete(key)); if (!('page' in changes)) params.set('page','1'); window.location.search = params.toString(); };
+        const search = document.querySelector('.users-search input'); let timer;
+        search?.addEventListener('input', () => { clearTimeout(timer); timer=setTimeout(()=>apply({search:search.value.trim()}),250); });
+        document.querySelectorAll('[data-users-status-menu] [data-status]').forEach(button => button.addEventListener('click', () => { clearTimeout(timer); apply({status:button.dataset.status, search:search.value.trim()}); }));
+        document.querySelectorAll('.users-table th').forEach((th,index) => { if(index > 0 && index < 5) { th.tabIndex=0; th.setAttribute('role','button'); th.setAttribute('aria-label',`Sort by ${th.textContent.trim()}`); const sortKeys={1:'status',2:'quizzes',3:'contests',4:'certificates'}; const sort=()=>apply({sortBy:sortKeys[index],order:params.get('sortBy')===sortKeys[index]&&params.get('order')==='asc'?'desc':'asc'}); th.addEventListener('click',sort); th.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sort();}}); } });
+        document.querySelectorAll('[data-page-step]').forEach(button=>button.addEventListener('click',()=>apply({page:String(Number(button.closest('.users-pagination').dataset.currentPage)+Number(button.dataset.pageStep))})));
+        document.querySelector('[data-clear-filters]')?.addEventListener('click',()=>{clearTimeout(timer);window.location.href='/admin/users';});
+        document.querySelectorAll('.users-data-row').forEach(row=>{const go=()=>window.location.assign(row.dataset.profileHref);row.addEventListener('click',e=>{if(e.target.closest('button, a')) return;go();});row.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target===row){e.preventDefault();go();}});});
+        let rowMenu;
+        let rowMenuButton;
+        function closeRowMenu(restoreFocus = false) {
+            if (!rowMenu) return;
+            rowMenu.remove();
+            rowMenu = null;
+            rowMenuButton.setAttribute('aria-expanded', 'false');
+            if (restoreFocus) rowMenuButton.focus();
+            rowMenuButton = null;
+        }
+        document.querySelectorAll('[data-user-row-menu]').forEach(button => {
+            button.addEventListener('click', event => {
+                event.stopPropagation();
+                const wasOpen = rowMenuButton === button;
+                closeRowMenu();
+                if (wasOpen) return;
+                rowMenuButton = button;
+                button.setAttribute('aria-expanded', 'true');
+                rowMenu = document.createElement('div');
+                rowMenu.className = 'user-row-dropdown';
+                rowMenu.setAttribute('aria-label', 'User actions');
+                const link = document.createElement('a');
+                link.href = button.closest('[data-profile-href]').dataset.profileHref;
+                link.textContent = 'Suspend';
+                const action = document.createElement('button');
+                action.type = 'button';
+                action.textContent = 'Suspend with note';
+                action.addEventListener('click', () => {
+                    closeRowMenu();
+                    window.openAccountActionModal(button.dataset, button);
+                });
+                rowMenu.append(link, action);
+                rowMenu.addEventListener('click', e => e.stopPropagation());
+                document.body.append(rowMenu);
+                const rect = button.getBoundingClientRect();
+                const bounds = rowMenu.getBoundingClientRect();
+                rowMenu.style.left = Math.max(8, Math.min(rect.right - bounds.width, innerWidth - bounds.width - 8)) + 'px';
+                rowMenu.style.top = Math.max(8, rect.bottom + bounds.height + 8 > innerHeight
+                    ? rect.top - bounds.height - 6 : rect.bottom + 6) + 'px';
+                link.focus({ preventScroll: true });
+            });
+        });
+        document.addEventListener('click', () => closeRowMenu());
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && rowMenu) {
+                event.preventDefault();
+                closeRowMenu(true);
+            }
+        });
+        window.addEventListener('resize', () => closeRowMenu());
+        window.addEventListener('scroll', () => closeRowMenu(), true);
         const menu = document.querySelector('[data-users-status-menu]');
         if (!menu) return;
 
         const summary = menu.querySelector('summary');
-        const label = menu.querySelector('[data-users-status-label]');
-        const options = [...menu.querySelectorAll('[role="menuitemradio"]')];
 
         menu.addEventListener('toggle', () => {
             summary.setAttribute('aria-expanded', String(menu.open));
         });
-        options.forEach((option) =>
-            option.addEventListener('click', () => {
-                options.forEach((item) =>
-                    item.setAttribute('aria-checked', String(item === option)),
-                );
-                label.textContent = option.textContent.trim();
-                menu.open = false;
-                summary.focus();
-            }),
-        );
         menu.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && menu.open) {
                 menu.open = false;
@@ -164,4 +208,5 @@
         });
     })();
 </script>
+<%- include('../../../partials/admin/account-action') %>
 <%- include('../../../partials/admin/admin-end') %>

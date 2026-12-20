@@ -127,17 +127,19 @@
                     </div>
                 </header>
                 <div class="admin-content">
-                    <div class="page-heading">
+                <% if (!page.hideHeading) { %>
+                <div class="page-heading">
                         <div>
                             <div class="eyebrow">
                                 <span class="eyebrow-rule"></span><%= page.eyebrow %>
                             </div>
                             <h1><%= page.title %></h1>
                             <p><%= page.intro %></p>
-                        </div>
+                </div>
                         <% if (page.action) { %><a
                             class="button button-primary"
                             href="<%= page.action %>"
                             ><i data-lucide="plus"></i><%= page.actionLabel %></a
                         ><% } %>
                     </div>
+                <% } %>

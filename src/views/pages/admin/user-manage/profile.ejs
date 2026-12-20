@@ -1,0 +1,24 @@
+<%- include('../../../partials/admin/admin-start', { page }) %>
+<main class="user-profile-page">
+    <section class="panel user-profile-card">
+        <a class="user-back-link" href="/admin/users<%= typeof returnQuery === 'string' && returnQuery ? '?' + returnQuery : '' %>" aria-label="Back to users" title="Back to users"><i data-lucide="arrow-left" aria-hidden="true"></i></a>
+        <header class="user-profile-header">
+            <span class="user-profile-avatar-wrap"><% if (user.profilePicture) { %><img class="user-profile-avatar" src="<%= user.profilePicture %>" alt=""><% } else { %><span class="user-profile-avatar"><%= user.name?.[0]?.toUpperCase() || '?' %></span><% } %><i class="user-profile-status-dot <%= ['active','suspended','deactivated'].includes(user.status) ? user.status : 'unknown' %>" aria-label="Status: <%= user.status || 'Unavailable' %>"></i></span>
+            <div class="user-profile-copy"><h2><%= user.name %></h2><p><%= user.email %></p><small>Joined <%= user.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'Unavailable' %> · Last active <%= user.lastLoginAt ? lastActiveLabel : 'Unavailable' %></small></div>
+            <button type="button" class="button button-quiet user-preview-trigger" data-account-action data-name="<%= user.name %>" data-email="<%= user.email %>" data-status="<%= user.status || '' %>"><svg class="account-action-trigger-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg> Account action</button>
+        </header>
+        <section class="user-profile-section profile-activity"><h3>PLATFORM OVERVIEW ACTIVITY</h3><div class="user-profile-stats">
+            <article><span>QUIZZES</span><strong><%= user.performance?.quickQuizzesTaken ?? '—' %></strong><small>Quick quizzes taken</small></article><article><span>CONTESTS</span><strong><%= user.performance?.contestsAttempted ?? '—' %></strong><small>Contests attempted</small></article><article><span>CERTIFICATES</span><strong><%= user.performance?.certificatesEarned ?? '—' %></strong><small>Certificates earned</small></article>
+        </div></section>
+        <section class="user-profile-section profile-payments"><div class="profile-section-heading"><h3>PAYMENT HISTORY</h3><div class="payment-summary"><span>Total Spent : <strong>Unavailable</strong></span><span>Purchases : <strong>Unavailable</strong></span></div></div><div class="profile-payment-card"><div class="table-wrap"><table><thead><tr><th scope="col">PURCHASE</th><th scope="col">DATE</th><th scope="col">AMOUNT</th><th scope="col">STATUS</th></tr></thead><tbody><tr><td colspan="4"><div class="profile-payment-empty"><i data-lucide="receipt-text" aria-hidden="true"></i><strong>No payments yet</strong><span>Payment history will appear here when available.</span></div></td></tr></tbody></table></div></div></section>
+        <section class="user-profile-section"><div class="profile-section-heading"><h3>REFERRAL REWARDS</h3><span class="referral-count">Friends Referred: <strong><%= user.referredCount %></strong></span></div><div class="referral-summary-card"><div><span class="referral-code-label">REFERRAL CODE</span><div class="referral-code-wrap"><code><%= user.referralCode || 'No referral code available' %></code></div></div><div class="referral-coupon"><span>COUPONS EARNED</span><strong>Unavailable</strong></div></div></section>
+    </section>
+</main>
+<%- include('../../../partials/admin/account-action') %>
+<%- include('../../../partials/admin/admin-end') %>
+<script>
+(() => {
+ const back = document.querySelector('.user-back-link');
+ try { const params = new URLSearchParams(window.location.search); const allowed = ['search','status','sortBy','order','page','limit']; const safe = new URLSearchParams(); for (const key of allowed) { const value=params.get(key); if(value && value.length <= 100) safe.set(key,value); } if(safe.size) back.href='/admin/users?'+safe.toString(); } catch {}
+})();
+</script>

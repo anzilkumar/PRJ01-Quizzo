@@ -279,13 +279,28 @@ const quizzes = (req, res) =>
     );
 
 const users = async (req, res) => {
-    const registeredUsers = await User.find({
+    const allowedStatuses = new Set(["active", "deactivated", "suspended"]);
+    const status = allowedStatuses.has(req.query.status) ? req.query.status : "";
+    const search = typeof req.query.search === "string" ? req.query.search.trim().slice(0, 100) : "";
+    const sortFields = { name: "name", email: "email", status: "status", quizzes: "performance.quickQuizzesTaken", contests: "performance.contestsAttempted", certificates: "performance.certificatesEarned", createdAt: "createdAt" };
+    const sortBy = Object.hasOwn(sortFields, req.query.sortBy) ? req.query.sortBy : "createdAt";
+    const order = req.query.order === "asc" ? 1 : -1;
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = 8;
+    const filter = {
         isEmailVerified: true,
         status: { $in: ["active", "suspended", "deactivated"] },
-    })
-        .select("name email status performance")
-        .sort({ createdAt: -1 })
-        .lean();
+    };
+    if (status) filter.status = status;
+    if (search) { const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); filter.$or = [{ name: { $regex: escaped, $options: "i" } }, { email: { $regex: escaped, $options: "i" } }]; }
+    const [total, statistics] = await Promise.all([
+        User.countDocuments(filter),
+        User.aggregate([{ $match: { isEmailVerified: true, status: { $in: ["active", "suspended", "deactivated"] } } }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
+    ]);
+    const totals = Object.fromEntries(statistics.map((row) => [row._id, row.count]));
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const currentPage = Math.min(page, totalPages);
+    const registeredUsers = await User.find(filter).select("name email status performance createdAt").sort({ [sortFields[sortBy]]: order, _id: 1 }).skip((currentPage - 1) * limit).limit(limit).lean();
 
     return res.render("pages/admin/list", {
         page: {
@@ -296,6 +311,7 @@ const users = async (req, res) => {
             type: "users",
         },
         users: registeredUsers.map((user) => ({
+            id: String(user._id),
             name: user.name,
             email: user.email,
             status: user.status,
@@ -303,6 +319,8 @@ const users = async (req, res) => {
             contests: user.performance?.contestsAttempted ?? null,
             certificates: user.performance?.certificatesEarned ?? null,
         })),
+        statistics: { total: Object.values(totals).reduce((sum, count) => sum + count, 0), active: totals.active || 0, suspended: totals.suspended || 0 },
+        listing: { search, status, sortBy, order: order === 1 ? "asc" : "desc", page: currentPage, limit, total, totalPages },
     });
 };
 
@@ -388,22 +406,26 @@ const quizDetail = (req, res) =>
         },
     });
 
-const userDetail = (req, res) =>
-    res.render("pages/admin/detail", {
-        page: {
-            title: "User Details",
-            nav: "users",
-            kind: "user",
-            eyebrow: "USER MANAGEMENT",
-            intro: "View and manage user information.",
-            fields: [
-                ["Email", "—"],
-                ["Joined", "—"],
-                ["Status", "—"],
-            ],
-            recordId: req.params.id,
-        },
-    });
+const userDetail = async (req, res) => {
+    if (!/^[a-f\d]{24}$/i.test(req.params.id)) return res.status(404).render("pages/errors/404");
+    const user = await User.findOne({ _id: req.params.id, isEmailVerified: true, status: { $in: ["active", "suspended", "deactivated"] } }).select("name email status profilePicture referralCode referredBy walletBalance performance createdAt lastLoginAt").lean();
+    if (!user) return res.status(404).render("pages/errors/404");
+    const [referredCount, referrer] = await Promise.all([
+        User.countDocuments({ referredBy: user._id }),
+        user.referredBy ? User.findById(user.referredBy).select("name").lean() : null,
+    ]);
+    const lastActiveLabel = (() => {
+        if (!user.lastLoginAt) return "Unavailable";
+        const seconds = Math.max(0, Math.floor((Date.now() - new Date(user.lastLoginAt).getTime()) / 1000));
+        if (seconds < 60) return "just now";
+        const units = [[31536000, "year"], [2592000, "month"], [604800, "week"], [86400, "day"], [3600, "hour"], [60, "minute"]];
+        const [size, name] = units.find(([size]) => seconds >= size) || [60, "minute"];
+        const count = Math.floor(seconds / size);
+        return `${count} ${name}${count === 1 ? "" : "s"} ago`;
+    })();
+    const returnQuery = new URLSearchParams(Object.entries(req.query || {}).filter(([key, value]) => ["search", "status", "sortBy", "order", "page", "limit"].includes(key) && typeof value === "string" && value.length <= 100)).toString();
+    return res.render("pages/admin/user-manage/profile", { page: { title: user.name, nav: "users", eyebrow: "USER PROFILE", intro: "Account details and activity overview.", hideHeading: true }, user: { ...user, referredByName: referrer?.name || "—", referredCount }, lastActiveLabel, returnQuery });
+};
 
 const competitionDetail = (req, res) =>
     res.render("pages/admin/detail", {
