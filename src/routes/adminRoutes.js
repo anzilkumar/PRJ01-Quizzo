@@ -1,5 +1,6 @@
 import { Router } from "express";
 
+import * as categoryController from "../controllers/categoryController.js";
 import adminController from "../controllers/adminController.js";
 import requireAdmin, { redirectAuthenticatedAdmin } from "../middlewares/requireAdmin.js";
 
@@ -34,7 +35,12 @@ router.get("/competitions", adminController.competitions);
 router.get("/competitions/new", adminController.competitionForm);
 router.get("/competitions/:id/edit", adminController.competitionForm);
 router.get("/competitions/:id", adminController.competitionDetail);
-router.get("/categories", adminController.categories);
+router.get("/categories", categoryController.categoryPage);
+router.get("/categories/data", categoryController.listCategories);
+router.get("/categories/:id", categoryController.getCategory);
+router.post("/categories", categoryController.createCategory);
+router.patch("/categories/:id", categoryController.updateCategory);
+router.delete("/categories/:id", categoryController.deleteCategory);
 router.get("/certificates", adminController.certificates);
 router.get("/feedback", adminController.feedback);
 router.get("/sales", adminController.sales);

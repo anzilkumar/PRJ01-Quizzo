@@ -118,17 +118,48 @@ document.addEventListener("DOMContentLoaded", () => {
             if (eyeOff) eyeOff.style.display = visible ? "" : "none";
         }),
     );
-    let toastTimer;
-    const showToast = (message) => {
-        const toast = document.querySelector("[data-toast-box]");
-        if (!toast) return;
+    const toastContainer = document.createElement("div");
+    toastContainer.className = "admin-toast-container";
+    toastContainer.setAttribute("aria-label", "Notifications");
+    document.body.append(toastContainer);
+    const activeToasts = [];
+    const showToast = (message, type = "success") => {
+        if (activeToasts.length >= 3) dismissToast(activeToasts[0]);
+        const toast = document.createElement("div");
         toast.textContent = message;
-        toast.hidden = false;
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-            toast.hidden = true;
-        }, 2800);
+        const variant = ["success", "warning", "error", "info"].includes(type) ? type : "success";
+        toast.className = "admin-toast admin-toast--" + variant;
+        toast.dataset.type = variant;
+        toast.setAttribute("role", variant === "error" ? "alert" : "status");
+        toast.setAttribute("aria-live", variant === "error" ? "assertive" : "polite");
+        toastContainer.append(toast);
+        const entry = { element: toast, remaining: 3600, started: 0, timer: 0, exitTimer: 0 };
+        activeToasts.push(entry);
+        requestAnimationFrame(() => toast.classList.add("is-visible"));
+        resumeToastTimer(entry);
+        toast.addEventListener("mouseenter", () => {
+            clearTimeout(entry.timer);
+            entry.remaining -= Date.now() - entry.started;
+        });
+        toast.addEventListener("mouseleave", () => resumeToastTimer(entry));
     };
+    function dismissToast(entry) {
+        clearTimeout(entry.timer);
+        if (!activeToasts.includes(entry)) return;
+        entry.element.classList.remove("is-visible");
+        entry.element.classList.add("is-leaving");
+        entry.exitTimer = setTimeout(() => {
+            entry.element.remove();
+            const index = activeToasts.indexOf(entry);
+            if (index !== -1) activeToasts.splice(index, 1);
+        }, 150);
+    }
+    function resumeToastTimer(entry) {
+        clearTimeout(entry.timer);
+        entry.started = Date.now();
+        entry.timer = setTimeout(() => dismissToast(entry), entry.remaining);
+    }
+    document.addEventListener("admin:toast", event => showToast(event.detail, event.toastType || "success"));
     document.querySelectorAll("[data-range-tabs]");
     document.querySelectorAll(".range-tab").forEach((tab) =>
         tab.addEventListener("click", () => {

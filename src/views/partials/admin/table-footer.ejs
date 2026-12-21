@@ -1,0 +1,22 @@
+<%# Include with { footer: { entityLabel: 'users', page: 1, pageSize: 8, total: 25 } }.
+    Set entitySingular for a singular total and summary: 'count' for "Showing X of Y". Listen for tablefooter:pagechange on
+    [data-table-footer] and read event.detail.page. For client lists call TableFooter.update(element, { page, pageSize, total }). %>
+<%
+    const size = Math.max(1, Number(footer.pageSize) || 1);
+    const total = Math.max(0, Number(footer.total) || 0);
+    const pages = Math.max(1, Math.ceil(total / size));
+    const current = Math.max(1, Math.min(Number(footer.page) || 1, pages));
+    const from = total ? (current - 1) * size + 1 : 0;
+    const to = Math.min(current * size, total);
+    const label = total === 1 ? (footer.entitySingular || footer.entityLabel) : footer.entityLabel;
+    const summary = footer.summary === 'count' || total <= size ? String(to - from + (total ? 1 : 0)) : from + '–' + to;
+%>
+<div class="table-footer" data-table-footer data-entity-label="<%= footer.entityLabel %>" data-entity-singular="<%= footer.entitySingular || footer.entityLabel %>" data-page="<%= current %>" data-page-size="<%= size %>" data-total="<%= total %>" data-summary="<%= footer.summary || 'range' %>">
+    <span class="table-footer__info" data-footer-info>Showing <%= summary %> of <%= total %> <%= label %></span>
+    <nav class="table-footer__pagination" aria-label="<%= footer.entityLabel %> pagination">
+        <button class="page-button" type="button" data-footer-prev aria-label="Previous page" <%= current <= 1 ? 'disabled' : '' %>><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+        <span class="table-footer__indicator" role="status" aria-live="polite" data-footer-indicator><span data-footer-current><%= current %></span><span class="table-footer__total" data-footer-total> / <%= pages %></span></span>
+        <button class="page-button" type="button" data-footer-next aria-label="Next page" <%= current >= pages ? 'disabled' : '' %>><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+    </nav>
+</div>
+<script src="/js/admin/table-footer.js" defer></script>
