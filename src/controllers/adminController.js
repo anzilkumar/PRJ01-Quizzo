@@ -66,6 +66,8 @@ const postProfilePassword = async (req, res) => {
         !(await bcrypt.compare(currentPassword || "", admin.password))
     )
         return sendError(res, 401, "Current password is incorrect.");
+    if (await bcrypt.compare(newPassword, admin.password))
+        return res.status(400).json({ success: false, field: "newPassword", message: "Your new password must be different from your current password." });
     admin.password = await bcrypt.hash(newPassword, 12);
     admin.passwordChangedAt = new Date();
     await saveAdmin(admin);
@@ -184,6 +186,8 @@ const postResetPassword = async (req, res) => {
             readCookie(req, ADMIN_RESET_COOKIE),
             newPassword,
         );
+        if (reset === "PASSWORD_REUSE")
+            return res.status(400).json({ success: false, field: "newPassword", message: "Your new password must be different from your current password." });
         if (!reset)
             return sendError(
                 res,

@@ -92,6 +92,12 @@ export const findActiveVerifiedUserWithPasswordById = userId =>
     User.findOne({ _id: userId, status: "active", isEmailVerified: true })
         .select("email status isEmailVerified +password");
 
+export const findUserPasswordByIdAndEmail = (userId, email, session) => {
+    let query = User.findOne({ _id: userId, email }).select("+password");
+    if (session) query = query.session(session);
+    return query;
+};
+
 export const findActiveVerifiedUserForProfilePassword = userId =>
     User.findOne({ _id: userId, status: "active", isEmailVerified: true })
         .select("email status isEmailVerified");
@@ -155,33 +161,20 @@ export const referralCodeExists = (code, session) => {
     return query;
 };
 
-export const findEmailChangePageUser = id => User.findById(id).select("email emailChangeOperationId emailChangeOperationExpiresAt emailChangeProposedEmail");
+export const findEmailChangePageUser = id => User.findById(id).select("email emailChangeOperationId emailChangeOperationExpiresAt emailChangeProposedEmail status isEmailVerified");
 export const findEmailChangeActiveUser = id => User.findOne({ _id: id, status: "active", isEmailVerified: true }).select("email");
-export const reserveEmailChange = ({ userId, email, operationId, expiresAt }) => User.updateOne(
-    { _id: userId, email, status: "active", isEmailVerified: true },
-    { $set: { emailChangeOperationId: operationId, emailChangeOperationExpiresAt: expiresAt, emailChangeProposedEmail: null } },
-);
-export const findEmailChangeUser = id => User.findById(id).select("email emailChangeOperationId emailChangeOperationExpiresAt emailChangeProposedEmail status isEmailVerified");
 export const emailExistsForAnotherUser = (email, userId) => User.exists({ email, _id: { $ne: userId } });
-export const setEmailChangeProposedEmail = ({ userId, email, operationId, proposedEmail, now }) => User.updateOne(
-    { _id: userId, email, emailChangeOperationId: operationId, emailChangeOperationExpiresAt: { $gt: now } },
-    { $set: { emailChangeProposedEmail: proposedEmail } },
-);
-export const findEmailChangeConfirmationUser = ({ userId, now, session }) => User.findOne({
-    _id: userId,
-    status: "active",
-    isEmailVerified: true,
-    emailChangeOperationId: { $ne: null },
-    emailChangeOperationExpiresAt: { $gt: now },
-    emailChangeProposedEmail: { $type: "string", $ne: "" },
-}).select("email emailChangeOperationId emailChangeOperationExpiresAt emailChangeProposedEmail").session(session);
 export const findDuplicateEmailForConfirmation = ({ email, userId, session }) => User.findOne({ email, _id: { $ne: userId } }).select("_id").session(session).lean();
-export const confirmEmailChange = ({ userId, email, operationId, proposedEmail, now, session }) => User.updateOne(
-    { _id: userId, email, emailChangeOperationId: operationId, emailChangeProposedEmail: proposedEmail, emailChangeOperationExpiresAt: { $gt: now }, status: "active", isEmailVerified: true },
-    { $set: { email: proposedEmail, emailChangeOperationId: null, emailChangeOperationExpiresAt: null, emailChangeProposedEmail: null } },
+export const updateUserEmailForChange = ({ userId, originalEmail, proposedEmail, session }) => User.updateOne(
+    { _id: userId, email: originalEmail, status: "active", isEmailVerified: true },
+    { $set: { email: proposedEmail } },
     { session, runValidators: true },
 );
-export const cancelEmailChange = userId => User.updateOne({ _id: userId }, { $set: { emailChangeOperationId: null, emailChangeOperationExpiresAt: null, emailChangeProposedEmail: null } });
+export const clearLegacyEmailChangeState = ({ userId, operationId, operationExpiresAt, session }) => User.updateOne(
+    { _id: userId, ...(operationId ? { emailChangeOperationId: operationId } : {}), ...(operationExpiresAt !== undefined ? { emailChangeOperationExpiresAt: operationExpiresAt } : {}) },
+    { $set: { emailChangeOperationId: null, emailChangeOperationExpiresAt: null, emailChangeProposedEmail: null } },
+    { session },
+);
 
 export const findPendingUserForEmailVerification = email => User.findOne({ email, status: "pending", isEmailVerified: false }).select("+password");
 export const findUserForForgotPasswordResend = email => User.findOne({

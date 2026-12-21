@@ -286,11 +286,12 @@ document.querySelector("[data-email-back]").addEventListener("click", (event) =>
     const trigger = event.currentTarget;
     const proposed = newEmailForm.elements.email.value.trim() || proposedEmail;
     const hasCode = Boolean(getOtp(currentForm) || getOtp(newOtpForm));
+    const hasActiveOperation = stage !== "current-send";
     const target = new URL(event.currentTarget.href, window.location.origin);
     target.searchParams.set("resumeEmailChange", "1");
     if (proposed) target.searchParams.set("pendingEmail", proposed);
     const navigate = () => window.location.assign(target.toString());
-    if (!proposed && !hasCode) { navigate(); return; }
+    if (!proposed && !hasCode && !hasActiveOperation) { navigate(); return; }
     const overlay = document.createElement("div");
     overlay.className = "profile-discard-overlay";
     overlay.innerHTML = '<section class="profile-discard-dialog" role="dialog" aria-modal="true" aria-labelledby="email-leave-title" aria-describedby="email-leave-message" tabindex="-1"><h2 id="email-leave-title">Discard email verification?</h2><p id="email-leave-message">Your email won\'t change unless you finish verification. You can return to verification later, but any OTP digits entered here will need to be entered again.</p><div class="profile-discard-actions"><button type="button" data-email-stay>Stay</button><button type="button" data-email-leave>Discard</button></div></section>';
@@ -305,6 +306,15 @@ document.querySelector("[data-email-back]").addEventListener("click", (event) =>
         if (keyEvent.shiftKey && document.activeElement === stay) { keyEvent.preventDefault(); leave.focus(); }
         else if (!keyEvent.shiftKey && document.activeElement === leave) { keyEvent.preventDefault(); stay.focus(); }
     });
-    leave.addEventListener("click", navigate);
+    leave.addEventListener("click", async () => {
+        leave.disabled = true;
+        try {
+            await post("cancel");
+            navigate();
+        } catch (error) {
+            close();
+            showMessage(error.message || "Unable to cancel this email change. Please try again.", true);
+        }
+    });
     stay.focus();
 });

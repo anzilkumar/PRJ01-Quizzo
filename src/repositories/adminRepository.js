@@ -26,6 +26,12 @@ export const saveAdmin = admin => admin.save();
 
 export const findAdminWithPasswordById = id => Admin.findById(id).select("+password");
 
+export const findAdminPasswordByIdAndEmail = (adminId, email, session) => {
+    let query = Admin.findOne({ _id: adminId, email }).select("+password");
+    if (session) query = query.session(session);
+    return query;
+};
+
 export const findAdminProfileById = id => Admin.findById(id).lean();
 
 export const findAdminAuthById = id => Admin.findById(id)

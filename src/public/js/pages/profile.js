@@ -1,4 +1,4 @@
-import { normalizeName, validateFullName, validateSignupPassword, validatePasswordConfirmation } from "../utils/validators.js";
+import { normalizeName, validateFullName } from "../utils/validators.js";
 import { bindFieldValidation, bindPasswordVisibility } from "../utils/formValidation.js";
 
 const copyButton = document.querySelector("[data-copy-code]");
@@ -169,11 +169,9 @@ function wireForm(selector, validate) {
     form.addEventListener("submit", (event) => {
         event.preventDefault();
         const message = form.querySelector("[data-form-message]");
-        if (selector === "[data-password-form]" && message) message.textContent = "";
         if (!validate(form)) { form.querySelector('[aria-invalid="true"]')?.focus(); return; }
         if (message) message.textContent = "";
         if (selector === "[data-profile-form]") submitProfile(form, message);
-        if (selector === "[data-password-form]") submitPasswordChange(form, message);
     });
 }
 
@@ -222,46 +220,6 @@ async function submitProfile(form, message) {
     }
 }
 
-const passwordForm = document.querySelector("[data-password-form]");
-const newPasswordInput = passwordForm?.elements.namedItem("newPassword");
-const confirmPasswordInput = passwordForm?.elements.namedItem("confirmPassword");
-const validateNewPassword = newPasswordInput ? bindFieldValidation(newPasswordInput, validateSignupPassword) : null;
-const validateConfirmPassword = confirmPasswordInput ? bindFieldValidation(confirmPasswordInput, (value) => validatePasswordConfirmation(value, newPasswordInput.value)) : null;
-newPasswordInput?.addEventListener("input", () => validateConfirmPassword?.());
-const passwordIsDirty = () => Boolean(passwordForm && ["currentPassword", "newPassword", "confirmPassword"].some((name) => passwordForm.elements.namedItem(name).value));
-
-async function submitPasswordChange(form, message) {
-    const button = form.querySelector('button[type="submit"]');
-    const original = button?.innerHTML;
-    if (button) { button.disabled = true; button.textContent = "Updating…"; }
-    if (message) message.textContent = "Updating your password…";
-    try {
-        const response = await fetch("/profile/change-password", {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify({
-                currentPassword: form.elements.namedItem("currentPassword").value,
-                newPassword: form.elements.namedItem("newPassword").value,
-                confirmPassword: form.elements.namedItem("confirmPassword").value,
-            }),
-        });
-        const result = await response.json();
-        if (!response.ok || !result.success) {
-            const field = result.field && form.elements.namedItem(result.field);
-            if (field) {
-                setFieldError(form, result.field, result.message || "Check this field.");
-                if (message) message.textContent = "";
-            } else if (message) message.textContent = result.message || "Unable to update your password.";
-            return;
-        }
-        window.location.assign(result.redirect || "/profile/edit?accountSuccess=password");
-    } catch {
-        if (message) message.textContent = "Unable to update your password. Check your connection and try again.";
-    } finally {
-        if (button) { button.disabled = false; button.innerHTML = original; window.lucide?.createIcons(); }
-    }
-}
-
 let profileToastTimer;
 function showProfileSuccess(text) {
     const toast = document.querySelector("[data-profile-success]");
@@ -275,11 +233,3 @@ function showProfileSuccess(text) {
 
 const operationSuccess = document.querySelector("[data-operation-success]")?.dataset.operationSuccess;
 if (operationSuccess) showProfileSuccess(operationSuccess);
-
-if (!document.querySelector("[data-profile-password]")) wireForm("[data-password-form]", (form) => {
-    const current = form.elements.namedItem("currentPassword").value;
-    const currentValid = setFieldError(form, "currentPassword", current ? "" : "Enter your current password.");
-    const nextValid = validateNewPassword?.() === true;
-    const confirmValid = validateConfirmPassword?.() === true;
-    return currentValid && nextValid && confirmValid;
-});

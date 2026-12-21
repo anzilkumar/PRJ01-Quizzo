@@ -42,7 +42,7 @@ if (root) {
         const update = () => {
             const seconds = Math.max(0, Math.ceil((end - performance.now()) / 1000));
             resend.disabled = seconds > 0;
-            root.querySelector("[data-password-countdown]").textContent = seconds ? `Resend Code in ${seconds}s` : "Resend Code";
+            resend.textContent = seconds ? `Resend Code in ${seconds}s` : "Resend Code";
             if (!seconds) clearInterval(cooldownTimer);
         };
         update();
@@ -50,6 +50,7 @@ if (root) {
     };
     email = root.dataset.profileEmail || "";
     if (emailDisplay) emailDisplay.textContent = email;
+    if (root.dataset.otpExpired === "true") message("Your verification code has expired. Request a new code to continue.");
     if (initialStage === "otp") {
         sendStage.hidden = true;
         otpForm.hidden = false;
@@ -72,6 +73,7 @@ if (root) {
             send.closest("[data-password-stage]").hidden = true;
             otpForm.hidden = false;
             startCooldown(state);
+            message(`A verification code has been sent to ${email}.`);
             digits[0].focus();
         } catch (error) { message(error.message); }
         finally { send.innerHTML = label; send.disabled = false; window.lucide?.createIcons(); }
@@ -80,8 +82,13 @@ if (root) {
         input.addEventListener("input", () => {
             input.value = input.value.replace(/\D/g, "").slice(-1);
             if (input.value) digits[index + 1]?.focus();
+            input.removeAttribute("aria-invalid");
         });
-        input.addEventListener("keydown", (event) => { if (event.key === "Backspace" && !input.value) digits[index - 1]?.focus(); });
+        input.addEventListener("keydown", (event) => {
+            if (event.key === "Backspace" && !input.value) digits[index - 1]?.focus();
+            if (event.key === "ArrowLeft") digits[index - 1]?.focus();
+            if (event.key === "ArrowRight") digits[index + 1]?.focus();
+        });
         input.addEventListener("paste", (event) => {
             event.preventDefault();
             const value = event.clipboardData.getData("text").trim();
@@ -91,25 +98,33 @@ if (root) {
     otpForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         const button = otpForm.querySelector('[type="submit"]');
+        const code = digits.map((d) => d.value).join("");
+        if (!/^\d{6}$/.test(code)) { message("Enter all 6 digits to continue."); digits.find((digit) => !digit.value)?.focus(); return; }
         button.disabled = true;
         try {
-            await request("/profile/change-password/verify", { otp: digits.map((d) => d.value).join("") });
+            await request("/profile/change-password/verify", { otp: code });
             otpForm.hidden = true;
             passwordForm.hidden = false;
             root.querySelector("[data-password-description]").textContent = "Choose a new password for your account.";
+            message("Email verified. Choose your new password.");
+            newPasswordInput.focus();
         } catch (error) { message(error.message); }
         finally { button.disabled = false; }
     });
     resend.addEventListener("click", async () => {
         resend.disabled = true;
         message("");
-        try { startCooldown(await request("/profile/change-password/resend")); }
+        try {
+            startCooldown(await request("/profile/change-password/resend"));
+            message(`A new verification code has been sent to ${email}.`);
+        }
         catch (error) {
             message(error.message);
             resend.disabled = false;
             if (error.message.toLowerCase().includes("expired")) {
                 otpForm.hidden = true;
                 sendStage.hidden = false;
+                digits.forEach((digit) => { digit.value = ""; });
             }
         }
     });
@@ -132,7 +147,13 @@ if (root) {
         } catch (error) {
             if (error.field === "newPassword") showFieldError(newPasswordInput, error.message);
             else if (error.field === "confirmPassword") showFieldError(confirmPasswordInput, error.message);
-            else message(error.message);
+            else {
+                message(error.message);
+                if (error.message.toLowerCase().includes("verification has expired")) {
+                    passwordForm.hidden = true;
+                    sendStage.hidden = false;
+                }
+            }
         }
         finally { button.disabled = false; }
     });

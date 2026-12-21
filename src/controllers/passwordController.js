@@ -408,6 +408,9 @@ const postChangePassword = async (req, res) => {
             newPassword,
             resetContext === "profile" ? req.user._id : null,
         );
+        if (reset === "PASSWORD_REUSE") {
+            return res.status(400).json({ success: false, field: "newPassword", message: "Your new password must be different from your current password." });
+        }
         if (!reset) {
             return res.status(403).json({
                 success: false,
@@ -475,6 +478,7 @@ const postConfirmProfilePasswordChange = async (req, res) => {
         const resetToken = getCookie(req, "quizzo_profile_password_reset");
         if (!(await hasValidAuthenticatedPasswordChangeAuthorization(resetToken, req.user._id))) return res.status(403).json({ success: false, message: "Your verification has expired. Request a new code." });
         const changed = await completeAuthenticatedPasswordChange(resetToken, newPassword, req.user._id);
+        if (changed === "PASSWORD_REUSE") return res.status(400).json({ success: false, field: "newPassword", message: "Your new password must be different from your current password." });
         if (!changed) return res.status(403).json({ success: false, message: "Your verification has expired. Request a new code." });
         res.clearCookie(PROFILE_PASSWORD_RESET_COOKIE, resetCookieOptions());
         return res.json({ success: true, redirect: "/profile/edit?accountSuccess=password" });

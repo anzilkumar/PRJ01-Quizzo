@@ -21,8 +21,8 @@ router.post("/profile/change-email/confirm", requireUser, emailChangeController.
 router.post("/profile/change-email/resend", requireUser, emailChangeController.postResend);
 router.post("/profile/change-email/cancel", requireUser, emailChangeController.postCancel);
 
-router.get("/profile/change-password", requireUser, authController.getProfileChangePassword);
-router.patch("/profile/change-password", requireUser, authController.postProfileChangePassword);
+router.get("/profile/change-password", requireUser, passwordController.getProfilePasswordChange);
+router.patch("/profile/change-password", requireUser, passwordController.postConfirmProfilePasswordChange);
 router.post("/profile/change-password/start", requireUser, passwordController.postStartProfilePasswordChange);
 router.post("/profile/change-password/resend", requireUser, passwordController.postResendProfilePasswordOtp);
 router.post("/profile/change-password/verify", requireUser, passwordController.postVerifyProfilePasswordOtp);

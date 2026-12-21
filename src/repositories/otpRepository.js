@@ -150,6 +150,14 @@ export const invalidateConfirmedEmailChangeOtps = ({ userId, operationId, now, s
         { session },
     );
 
+export const findVerifiedEmailChangeOtp = ({ userId, operationId, purpose, session }) => {
+    let query = Otp.findOne({ userId, operationId, purpose, deliveryStatus: "sent", isUsed: true, verifiedAt: { $ne: null } }).select("+verifiedAt");
+    if (session) query = query.session(session);
+    return query;
+};
+
+export const findEmailChangeOtpForRequestRecovery = ({ userId, operationId, purpose, email }) => Otp.findOne({ userId, operationId, purpose, email }).sort({ createdAt: -1 });
+
 export const consumeEmailVerificationOtp = ({ otpId, session }) => Otp.updateOne(
     {
         _id: otpId,

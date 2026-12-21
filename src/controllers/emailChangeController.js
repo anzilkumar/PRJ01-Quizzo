@@ -1,279 +1,95 @@
-import Otp from "../models/otp.js";
-import { invalidateConfirmedEmailChangeOtps, invalidateEmailChangeOtpsForUser } from "../repositories/otpRepository.js";
-import { cancelEmailChange, confirmEmailChange, emailExistsForAnotherUser, findDuplicateEmailForConfirmation, findEmailChangeActiveUser, findEmailChangeConfirmationUser, findEmailChangePageUser, findEmailChangeUser, reserveEmailChange, setEmailChangeProposedEmail } from "../repositories/userRepository.js";
-
+import { clearLegacyEmailChangeState, findEmailChangeActiveUser, findEmailChangePageUser } from "../repositories/userRepository.js";
+import { cancelActiveEmailChange, completeEmailChange, getActiveEmailChange, adoptLegacyEmailChange, resendEmailChangeCode, sendNewEmailCode, startEmailChange, verifyEmailChangeStage } from "../services/emailChange.js";
+import { getEmailChangeOtpRecord } from "../services/otp.js";
 import { normalizeEmail, validateEmail } from "../validators/signupValidation.js";
-import { createEmailChangeOtp, getEmailChangeOtpRecord, newEmailChangeOperationId, resendEmailChangeOtp, verifyEmailChangeOtp, } from "../services/otp.js";
 
 const CURRENT_PROOF_COOKIE = "quizzo_email_change_current";
 const CURRENT_OTP_COOKIE = "quizzo_email_change_current_otp";
 const NEW_OTP_COOKIE = "quizzo_email_change_new_otp";
+const cookieOptions = (maxAge = 15 * 60 * 1000) => ({ httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge });
 
-const cookieOptions = (maxAge = 15 * 60 * 1000) => ({
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-    maxAge,
-});
+const readCookie = (req, name) => req.headers.cookie?.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1) || "";
+const clearFlowCookies = (res) => [CURRENT_PROOF_COOKIE, CURRENT_OTP_COOKIE, NEW_OTP_COOKIE].forEach((name) => res.clearCookie(name, cookieOptions()));
+const fail = (res, status, message) => res.status(status).json({ success: false, message });
+const stepFor = (operation) => ({ current_email_pending: "current-otp", current_email_verified: "new-email", new_email_pending: "new-otp", new_email_verified: "confirm" })[operation?.state] || "current-send";
 
-const readCookie = (req, name) =>
-    req.headers.cookie
-        ?.split(";")
-        .map((part) => part.trim())
-        .find((part) => part.startsWith(`${name}=`))
-        ?.slice(name.length + 1) || "";
-
-const clearFlowCookies = (res) =>
-    [CURRENT_PROOF_COOKIE, CURRENT_OTP_COOKIE, NEW_OTP_COOKIE].forEach((name) =>
-        res.clearCookie(name, cookieOptions()),
-    );
-
-const fail = (res, status, message) =>
-    res.status(status).json({ success: false, message });
-
-const operationExpired = (user) =>
-    !user?.emailChangeOperationExpiresAt ||
-    user.emailChangeOperationExpiresAt <= new Date();
-
-const getPage = async (req, res) => {
-    const user = await findEmailChangePageUser(req.user._id);
-    const queryEmail = normalizeEmail(req.query.email);
-    let proposedEmail = queryEmail;
-    let initialStep = "current-send";
-    let currentResendAvailableAt = "";
-    let newResendAvailableAt = "";
-    const serverTime = new Date().toISOString();
-    const canResume =
-        !operationExpired(user) &&
-        (!queryEmail ||
-            !user.emailChangeProposedEmail ||
-            queryEmail === user.emailChangeProposedEmail);
-    if (canResume) {
-        const proof = await checkCurrentProof(req, user);
-        if (proof) {
-            proposedEmail = user.emailChangeProposedEmail || queryEmail;
-            const newToken = readCookie(req, NEW_OTP_COOKIE);
-            const foundNew =
-                proposedEmail && newToken
-                    ? await getEmailChangeOtpRecord(
-                          proposedEmail,
-                          "email-change-new",
-                          newToken,
-                          user._id,
-                          proof.operationId,
-                      )
-                    : null;
-            if (
-                foundNew?.record?.verifiedAt &&
-                foundNew.record.deliveryStatus === "sent"
-            ) {
-                initialStep = "confirm";
-            } else if (
-                foundNew?.record &&
-                !foundNew.record.isUsed &&
-                foundNew.record.deliveryStatus === "sent"
-            ) {
-                initialStep = "new-otp";
-                newResendAvailableAt = (
-                    foundNew.record.resendBlockedUntil ||
-                    new Date(
-                        (
-                            foundNew.record.lastResendAt ||
-                            foundNew.record.createdAt
-                        ).getTime() + 45_000,
-                    )
-                ).toISOString();
-            } else {
-                initialStep = "new-email";
-            }
-        } else {
-            const currentToken = readCookie(req, CURRENT_OTP_COOKIE);
-            const foundCurrent = currentToken
-                ? await getEmailChangeOtpRecord(
-                      user.email,
-                      "email-change-current",
-                      currentToken,
-                      user._id,
-                      user.emailChangeOperationId,
-                  )
-                : null;
-            if (
-                foundCurrent?.record &&
-                !foundCurrent.record.isUsed &&
-                foundCurrent.record.deliveryStatus === "sent"
-            ) {
-                initialStep = "current-otp";
-                currentResendAvailableAt = (
-                    foundCurrent.record.resendBlockedUntil ||
-                    new Date(
-                        (
-                            foundCurrent.record.lastResendAt ||
-                            foundCurrent.record.createdAt
-                        ).getTime() + 45_000,
-                    )
-                ).toISOString();
-            }
+const getPage = async (req, res, next) => {
+    try {
+        const user = await findEmailChangeActiveUser(req.user._id);
+        if (!user) return res.redirect("/");
+        let operation = await getActiveEmailChange(user._id);
+        if (!operation) {
+            const legacy = await findEmailChangePageUser(user._id);
+            operation = await adoptLegacyEmailChange({ user: legacy, currentProof: readCookie(req, CURRENT_PROOF_COOKIE), currentOtpToken: readCookie(req, CURRENT_OTP_COOKIE), newOtpToken: readCookie(req, NEW_OTP_COOKIE) });
+            if (!operation && legacy?.emailChangeOperationId) await clearLegacyEmailChangeState({ userId: user._id, operationId: legacy.emailChangeOperationId, operationExpiresAt: legacy.emailChangeOperationExpiresAt });
         }
-    }
-    return res.render("pages/user/profile/change-email", {
-        currentPath: "/profile/change-email",
-        currentEmail: user?.email || req.user.email,
-        proposedEmail,
-        initialStep,
-        currentResendAvailableAt,
-        newResendAvailableAt,
-        serverTime,
-    });
+        if (operation?.expiresAt <= new Date()) {
+            await cancelActiveEmailChange(user._id, operation.operationId);
+            operation = null;
+            clearFlowCookies(res);
+        }
+        const currentEmail = operation?.originalEmail || user.email;
+        const proposedEmail = operation?.proposedEmail || normalizeEmail(req.query.email);
+        let currentResendAvailableAt = "";
+        let newResendAvailableAt = "";
+        if (operation?.state === "current_email_pending") {
+            const found = await getEmailChangeOtpRecord(currentEmail, "email-change-current", readCookie(req, CURRENT_OTP_COOKIE), user._id, operation.operationId);
+            if (found?.record && !found.record.isUsed) currentResendAvailableAt = (found.record.resendBlockedUntil || new Date((found.record.lastResendAt || found.record.createdAt).getTime() + 45_000)).toISOString();
+            else currentResendAvailableAt = new Date().toISOString();
+        }
+        if (operation?.state === "new_email_pending") {
+            const found = await getEmailChangeOtpRecord(proposedEmail, "email-change-new", readCookie(req, NEW_OTP_COOKIE), user._id, operation.operationId);
+            if (found?.record && !found.record.isUsed) newResendAvailableAt = (found.record.resendBlockedUntil || new Date((found.record.lastResendAt || found.record.createdAt).getTime() + 45_000)).toISOString();
+            else newResendAvailableAt = new Date().toISOString();
+        }
+        return res.render("pages/user/profile/change-email", { currentPath: "/profile/change-email", currentEmail, proposedEmail, initialStep: stepFor(operation), currentResendAvailableAt, newResendAvailableAt, serverTime: new Date().toISOString() });
+    } catch (error) { return next(error); }
 };
 
 const postStart = async (req, res) => {
-    const user = await findEmailChangeActiveUser(req.user._id);
-    if (!user) return fail(res, 404, "Your account could not be found.");
-    const operationId = newEmailChangeOperationId();
-    const reserved = await reserveEmailChange({ userId: user._id, email: user.email, operationId, expiresAt: new Date(Date.now() + 30 * 60 * 1000) });
-    if (reserved.modifiedCount !== 1)
-        return fail(
-            res,
-            409,
-            "Your account changed. Reload the page and try again.",
-        );
-    await invalidateEmailChangeOtpsForUser(user._id);
-    clearFlowCookies(res);
     try {
-        const sent = await createEmailChangeOtp(
-            user,
-            user.email,
-            "email-change-current",
-            operationId,
-        );
-        res.cookie(CURRENT_OTP_COOKIE, sent.flowToken, cookieOptions());
-        return res.json({
-            success: true,
-            message: `Verification code sent to ${user.email}.`,
-            email: user.email,
-            resendAvailableAt: sent.resendAvailableAt,
-            serverTime: sent.serverTime,
-        });
+        const result = await startEmailChange(req.user._id);
+        if (result.error === "ACCOUNT_MISSING") return fail(res, 404, "Your account could not be found.");
+        if (result.error === "LEGACY_ACTIVE") return fail(res, 409, "An email change is already in progress. Reload this page to resume or cancel it.");
+        if (result.error === "ALREADY_ACTIVE") return fail(res, 409, "An email change is already in progress. Resume or cancel it before starting another.");
+        clearFlowCookies(res);
+        res.cookie(CURRENT_OTP_COOKIE, result.otp.flowToken, cookieOptions());
+        return res.json({ success: true, message: `Verification code sent to ${result.user.email}.`, email: result.user.email, resendAvailableAt: result.otp.resendAvailableAt, serverTime: result.otp.serverTime });
     } catch (error) {
-        if (error.code === 11000)
-            return fail(
-                res,
-                409,
-                "A verification request is already active. Please wait and try again.",
-            );
-        return fail(
-            res,
-            500,
-            "Unable to send a verification code right now. Please try again.",
-        );
+        if (error.code === 11000) return fail(res, 409, "An email change is already in progress. Resume or cancel it before starting another.");
+        return fail(res, 500, "Unable to send a verification code right now. Please try again.");
     }
 };
 
 const postVerifyCurrent = async (req, res) => {
-    const user = await findEmailChangeUser(req.user._id);
+    const operation = await getActiveEmailChange(req.user._id);
     const token = readCookie(req, CURRENT_OTP_COOKIE);
-    if (
-        !user ||
-        user.status !== "active" ||
-        !user.isEmailVerified ||
-        !user.emailChangeOperationId ||
-        operationExpired(user) ||
-        !token
-    )
-        return fail(res, 400, "This email change has expired. Start again.");
+    if (!operation || operation.state !== "current_email_pending") return fail(res, 400, "This email change has expired. Start again.");
     try {
-        const result = await verifyEmailChangeOtp(
-            user.email,
-            req.body?.otp,
-            "email-change-current",
-            token,
-            user._id,
-            user.emailChangeOperationId,
-            user.emailChangeOperationExpiresAt,
-        );
+        const result = await verifyEmailChangeStage({ operation, email: operation.originalEmail, purpose: "email-change-current", flowToken: token, submittedOtp: req.body?.otp });
         if (!result.success) return fail(res, 400, result.message);
         res.cookie(CURRENT_PROOF_COOKIE, result.flowToken, cookieOptions());
         res.clearCookie(CURRENT_OTP_COOKIE, cookieOptions());
-        return res.json({
-            success: true,
-            message:
-                "Current email verified. You can now verify your new email.",
-        });
-    } catch {
-        return fail(
-            res,
-            500,
-            "Unable to verify the code right now. Please try again.",
-        );
-    }
-};
-
-const checkCurrentProof = async (req, user) => {
-    const proof = readCookie(req, CURRENT_PROOF_COOKIE);
-    if (!user?.emailChangeOperationId || operationExpired(user) || !proof)
-        return null;
-    const found = await getEmailChangeOtpRecord(
-        user.email,
-        "email-change-current",
-        proof,
-        user._id,
-        user.emailChangeOperationId,
-    );
-    if (!found?.record?.verifiedAt) return null;
-    return { proof, operationId: user.emailChangeOperationId };
+        return res.json({ success: true, message: "Current email verified. You can now verify your new email." });
+    } catch { return fail(res, 500, "Unable to verify the code right now. Please try again."); }
 };
 
 const postSendNew = async (req, res) => {
     const email = normalizeEmail(req.body?.email);
     const emailError = validateEmail(email);
     if (emailError) return res.status(400).json({ success: false, field: "email", message: emailError });
-    const user = await findEmailChangeUser(req.user._id);
-    if (!user || user.status !== "active" || !user.isEmailVerified)
-        return fail(res, 404, "Your account could not be found.");
-    if (operationExpired(user))
-        return fail(res, 400, "This email change has expired. Start again.");
-    const proof = await checkCurrentProof(req, user);
-    if (!proof)
-        return fail(res, 403, "Verify your current email before continuing.");
-    if (email === user.email)
-        return fail(
-            res,
-            400,
-            "Enter an email address different from your current one.",
-        );
-    if (await emailExistsForAnotherUser(email, user._id))
-        return fail(res, 409, "An account already uses that email address.");
-    const proposed = await setEmailChangeProposedEmail({ userId: user._id, email: user.email, operationId: proof.operationId, proposedEmail: email, now: new Date() });
-    if (proposed.modifiedCount !== 1)
-        return fail(res, 409, "Your email change expired. Start again.");
+    const operation = await getActiveEmailChange(req.user._id);
+    const user = await findEmailChangeActiveUser(req.user._id);
+    if (!operation || !user) return fail(res, 400, "This email change has expired. Start again.");
     try {
-        const sent = await createEmailChangeOtp(
-            user,
-            email,
-            "email-change-new",
-            proof.operationId,
-        );
-        res.cookie(NEW_OTP_COOKIE, sent.flowToken, cookieOptions());
-        return res.json({
-            success: true,
-            message: `Verification code sent to ${email}.`,
-            email,
-            resendAvailableAt: sent.resendAvailableAt,
-            serverTime: sent.serverTime,
-        });
+        const result = await sendNewEmailCode({ operation, proposedEmail: email, user });
+        const errors = { EXPIRED: [400, "This email change has expired. Start again."], CURRENT_UNVERIFIED: [403, "Verify your current email before continuing."], SAME_EMAIL: [400, "Enter an email address different from your current one."], DUPLICATE_EMAIL: [409, "An account already uses that email address."], OPERATION_ALREADY_PENDING: [409, "This email change already has another email address pending."] };
+        if (result.error) return fail(res, ...(errors[result.error] || [409, "Unable to continue this email change."]));
+        res.cookie(NEW_OTP_COOKIE, result.otp.flowToken, cookieOptions());
+        return res.json({ success: true, message: `Verification code sent to ${email}.`, email, resendAvailableAt: result.otp.resendAvailableAt, serverTime: result.otp.serverTime });
     } catch (error) {
-        if (error.code === 11000)
-            return fail(
-                res,
-                409,
-                "A verification request is already active. Please wait and try again.",
-            );
-        return fail(
-            res,
-            500,
-            "Unable to send a verification code right now. Please try again.",
-        );
+        if (error.code === 11000) return fail(res, 409, "A verification request is already active. Please wait and try again.");
+        return fail(res, 500, "Unable to send a verification code right now. Please try again.");
     }
 };
 
@@ -281,217 +97,48 @@ const postVerifyNew = async (req, res) => {
     const email = normalizeEmail(req.body?.email);
     const emailError = validateEmail(email);
     if (emailError) return res.status(400).json({ success: false, field: "email", message: emailError });
-    const user = await findEmailChangeUser(req.user._id);
-    if (!user || user.status !== "active" || !user.isEmailVerified)
-        return fail(res, 404, "Your account could not be found.");
-    if (operationExpired(user))
-        return fail(res, 400, "This email change has expired. Start again.");
-    const proof = await checkCurrentProof(req, user);
-    if (!proof)
-        return fail(res, 403, "Verify your current email before continuing.");
+    const operation = await getActiveEmailChange(req.user._id);
     const token = readCookie(req, NEW_OTP_COOKIE);
-    if (user.emailChangeProposedEmail !== email)
-        return fail(
-            res,
-            400,
-            "Request a verification code for this email address first.",
-        );
-    if (await emailExistsForAnotherUser(email, user._id))
-        return fail(res, 409, "An account already uses that email address.");
+    if (!operation || operation.state !== "new_email_pending" || operation.proposedEmail !== email) return fail(res, 400, "Request a verification code for this email address first.");
     try {
-        const result = await verifyEmailChangeOtp(
-            email,
-            req.body?.otp,
-            "email-change-new",
-            token,
-            user._id,
-            proof.operationId,
-            user.emailChangeOperationExpiresAt,
-        );
+        const result = await verifyEmailChangeStage({ operation, email, purpose: "email-change-new", flowToken: token, submittedOtp: req.body?.otp });
         if (!result.success) return fail(res, 400, result.message);
-        return res.json({
-            success: true,
-            message: "New email verified. Confirm to save it to your account.",
-        });
-    } catch (error) {
-        if (error.code === 11000)
-            return fail(
-                res,
-                409,
-                "An account already uses that email address.",
-            );
-        return fail(
-            res,
-            500,
-            "Unable to update your email right now. Please try again.",
-        );
-    }
+        return res.json({ success: true, message: "New email verified. Confirm to save it to your account." });
+    } catch { return fail(res, 500, "Unable to verify the code right now. Please try again."); }
 };
 
 const postConfirm = async (req, res) => {
-    const currentProof = readCookie(req, CURRENT_PROOF_COOKIE);
-    const newOtpToken = readCookie(req, NEW_OTP_COOKIE);
-    let session;
+    const operation = await getActiveEmailChange(req.user._id);
+    if (!operation || operation.state !== "new_email_verified") return fail(res, 403, "Both email verification steps must be completed before confirming the change.");
     try {
-        session = await Otp.startSession();
-        let confirmedEmail = "";
-        await session.withTransaction(async () => {
-            const now = new Date();
-            const user = await findEmailChangeConfirmationUser({ userId: req.user._id, now, session });
-            if (!user || !currentProof || !newOtpToken)
-                throw new Error("EMAIL_CHANGE_OPERATION_INVALID");
-            const currentVerification = await getEmailChangeOtpRecord(
-                user.email,
-                "email-change-current",
-                currentProof,
-                user._id,
-                user.emailChangeOperationId,
-                session,
-            );
-            if (
-                !currentVerification?.record?.verifiedAt ||
-                currentVerification.record.deliveryStatus !== "sent"
-            )
-                throw new Error("EMAIL_CHANGE_CURRENT_UNVERIFIED");
-            const newVerification = await getEmailChangeOtpRecord(
-                user.emailChangeProposedEmail,
-                "email-change-new",
-                newOtpToken,
-                user._id,
-                user.emailChangeOperationId,
-                session,
-            );
-            if (
-                !newVerification?.record?.verifiedAt ||
-                newVerification.record.deliveryStatus !== "sent"
-            )
-                throw new Error("EMAIL_CHANGE_NEW_UNVERIFIED");
-            const duplicate = await findDuplicateEmailForConfirmation({ email: user.emailChangeProposedEmail, userId: user._id, session });
-            if (duplicate) throw new Error("EMAIL_CHANGE_DUPLICATE");
-            const updated = await confirmEmailChange({ userId: user._id, email: user.email, operationId: user.emailChangeOperationId, proposedEmail: user.emailChangeProposedEmail, now, session });
-            if (updated.modifiedCount !== 1)
-                throw new Error("EMAIL_CHANGE_OPERATION_INVALID");
-            const invalidated = await invalidateConfirmedEmailChangeOtps({
-                userId: user._id,
-                operationId: user.emailChangeOperationId,
-                now,
-                session,
-            });
-            if (invalidated.acknowledged !== true)
-                throw new Error("EMAIL_CHANGE_OTP_INVALIDATION_FAILED");
-            confirmedEmail = user.emailChangeProposedEmail;
-        });
+        const result = await completeEmailChange({ operation });
+        if (!result.success && result.error === "DUPLICATE") return fail(res, 409, "An account already uses that email address.");
+        if (!result.success) return fail(res, 403, "This email change is no longer active. Start again.");
         clearFlowCookies(res);
-        return res.json({
-            success: true,
-            message: "Your email address has been updated.",
-            email: confirmedEmail,
-            redirect: "/profile/edit?accountSuccess=email",
-        });
-    } catch (error) {
-        if (error.code === 11000 || error.message === "EMAIL_CHANGE_DUPLICATE")
-            return fail(
-                res,
-                409,
-                "An account already uses that email address.",
-            );
-        if (
-            [
-                "EMAIL_CHANGE_OPERATION_INVALID",
-                "EMAIL_CHANGE_CURRENT_UNVERIFIED",
-                "EMAIL_CHANGE_NEW_UNVERIFIED",
-            ].includes(error.message)
-        )
-            return fail(
-                res,
-                403,
-                "Both email verification steps must be completed before confirming the change.",
-            );
-        return fail(
-            res,
-            500,
-            "Unable to confirm your email change. Your current email has not been changed.",
-        );
-    } finally {
-        if (session) await session.endSession();
-    }
+        return res.json({ success: true, message: "Your email address has been updated.", email: result.email, redirect: "/profile/edit?accountSuccess=email" });
+    } catch { return fail(res, 500, "Unable to confirm your email change. Your current email has not been changed."); }
 };
 
 const postResend = async (req, res) => {
     const stage = req.body?.stage;
-    const user = await findEmailChangeUser(req.user._id);
-    if (!user || !user.emailChangeOperationId || operationExpired(user))
-        return fail(res, 400, "This email change has expired. Start again.");
+    const operation = await getActiveEmailChange(req.user._id);
+    if (!operation) return fail(res, 410, "This email change has expired. Start again.");
+    const user = await findEmailChangeActiveUser(req.user._id);
+    if (!user) return fail(res, 404, "Your account could not be found.");
+    const token = stage === "current" ? readCookie(req, CURRENT_OTP_COOKIE) : readCookie(req, NEW_OTP_COOKIE);
     try {
-        let result;
-        if (stage === "current") {
-            const token = readCookie(req, CURRENT_OTP_COOKIE);
-            result = await resendEmailChangeOtp(
-                user.email,
-                "email-change-current",
-                token,
-                user._id,
-                user.emailChangeOperationId,
-            );
-        } else if (stage === "new") {
-            const proof = await checkCurrentProof(req, user);
-            const email = normalizeEmail(req.body?.email);
-            const emailError = validateEmail(email);
-            if (emailError) return res.status(400).json({ success: false, field: "email", message: emailError });
-            if (!proof)
-                return fail(
-                    res,
-                    403,
-                    "Verify your current email before continuing.",
-                );
-            if (user.emailChangeProposedEmail !== email)
-                return fail(
-                    res,
-                    400,
-                    "Request a verification code for this email address first.",
-                );
-            const token = readCookie(req, NEW_OTP_COOKIE);
-            result = await resendEmailChangeOtp(
-                email,
-                "email-change-new",
-                token,
-                user._id,
-                proof.operationId,
-            );
-        } else return fail(res, 400, "Invalid verification stage.");
-        if (!result.success)
-            return res.status(result.status || 400).json({
-                success: false,
-                message: result.message,
-                ...(result.resendAvailableAt
-                    ? { resendAvailableAt: result.resendAvailableAt }
-                    : {}),
-                ...(result.serverTime ? { serverTime: result.serverTime } : {}),
-            });
+        const result = await resendEmailChangeCode(operation, stage, normalizeEmail(req.body?.email), token, user);
+        if (!result.success) return res.status(result.status || 400).json(result);
+        res.cookie(stage === "current" ? CURRENT_OTP_COOKIE : NEW_OTP_COOKIE, result.flowToken, cookieOptions());
         return res.json(result);
-    } catch {
-        return fail(
-            res,
-            500,
-            "Unable to resend a verification code right now.",
-        );
-    }
+    } catch { return fail(res, 503, "Unable to send a new verification code right now."); }
 };
 
 const postCancel = async (req, res) => {
-    await cancelEmailChange(req.user._id);
-    await invalidateEmailChangeOtpsForUser(req.user._id);
+    const cancelled = await cancelActiveEmailChange(req.user._id);
+    if (!cancelled) return fail(res, 409, "This email change is no longer active.");
     clearFlowCookies(res);
     return res.json({ success: true });
 };
 
-export default {
-    getPage,
-    postStart,
-    postVerifyCurrent,
-    postSendNew,
-    postVerifyNew,
-    postConfirm,
-    postResend,
-    postCancel,
-};
+export default { getPage, postStart, postVerifyCurrent, postSendNew, postVerifyNew, postConfirm, postResend, postCancel };

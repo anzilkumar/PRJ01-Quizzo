@@ -6,9 +6,9 @@ import {
 } from "node:crypto";
 import bcrypt from "bcrypt";
 
-import { activatePendingUserWithReferralCode, findPendingUserForActivation, findPendingUserForEmailVerification, findUserForForgotPasswordResend, updateAuthenticatedPasswordChange, updateForgotPasswordReset } from "../repositories/userRepository.js";
+import { activatePendingUserWithReferralCode, findPendingUserForActivation, findPendingUserForEmailVerification, findUserForForgotPasswordResend, findUserPasswordByIdAndEmail, updateAuthenticatedPasswordChange, updateForgotPasswordReset } from "../repositories/userRepository.js";
 import Otp from "../models/otp.js";
-import { adminExistsById, updateAdminPasswordForReset } from "../repositories/adminRepository.js";
+import { adminExistsById, findAdminPasswordByIdAndEmail, updateAdminPasswordForReset } from "../repositories/adminRepository.js";
 import { activatePasswordChangeOtpResend, activateResentOtp, cancelOtpRecord, consumeAdminPasswordResetOtp, consumeEmailVerificationOtp, consumePasswordResetOtp, createOtpRecord, expireOtpIfDue, failUnusedOtpDelivery, findAdminForgotPasswordOtpStateRecord, findAdminPasswordResetOtp, findAuthenticatedPasswordResetOtp, findForgotPasswordResetOtp, findOtp, findOtpForResend, findOtpStateRecord, findPasswordChangeOtp, findRenewedOtpRecord, findUnusedOtpByEmailPurpose, hasOtpResetAuthorization, incrementOtpAttempts, invalidateUserPasswordChangeOtps, otpRecordExistsById, reserveOtpResend, reservePasswordChangeOtpResend, restoreOtpResendReservation, updateOtp, updateOtps, updatePendingOtpDelivery, verifyOtpAndSetResetAuthorization } from "../repositories/otpRepository.js";
 
 import generateOtp from "../utils/otpGenerator.js";
@@ -297,7 +297,7 @@ const createEmailChangeOtp = async (user, email, purpose, operationId) => {
     const normalizedEmail = email.trim().toLowerCase();
     const now = new Date();
     await updateOtps(
-        { userId: user._id, purpose, isUsed: false },
+        { userId: user._id, operationId, purpose, isUsed: false },
         { $set: { isUsed: true } },
     );
     const otp = generateOtp();
@@ -374,13 +374,13 @@ const getEmailChangeOtpRecord = async (
     const normalizedEmail =
         typeof email === "string" ? email.trim().toLowerCase() : "";
     const id = getFlowRecordId(normalizedEmail, purpose, flowToken);
-    if (!id) return null;
     const filter = {
-        _id: id,
+        ...(id ? { _id: id } : {}),
         email: normalizedEmail,
         purpose,
         userId,
         operationId,
+        deliveryStatus: "sent",
     };
     const query = findOtp(filter);
     query.select("+verifiedAt");
@@ -397,6 +397,7 @@ const verifyEmailChangeOtp = async (
     userId,
     operationId,
     retainUntil,
+    session,
 ) => {
     if (typeof submittedOtp !== "string" || !/^\d{6}$/.test(submittedOtp))
         return { success: false, message: "Enter a valid six-digit code." };
@@ -456,6 +457,7 @@ const verifyEmailChangeOtp = async (
                 ...(retainUntil ? { cleanupAt: retainUntil } : {}),
             },
         },
+        session ? { session } : undefined,
     );
     return consumed.modifiedCount === 1
         ? { success: true, flowToken }
@@ -582,7 +584,7 @@ const resendEmailChangeOtp = async (
         };
     return {
         success: true,
-        flowToken,
+        flowToken: createFlowToken(record._id, record.email, purpose),
         serverTime: sentAt.toISOString(),
         expiresAt: expiresAt.toISOString(),
         resendAvailableAt: new Date(
@@ -981,6 +983,9 @@ const completeAuthenticatedPasswordChange = async (resetToken, newPassword, user
     const resetTokenHash = hashOtp(resetToken);
     const record = await findAuthenticatedPasswordResetOtp({ purpose: AUTH_PASSWORD_CHANGE_PURPOSE, userId, resetTokenHash });
     if (!record) return false;
+    const user = await findUserPasswordByIdAndEmail(userId, record.email);
+    if (!user) return false;
+    if (user.password && await bcrypt.compare(newPassword, user.password)) return "PASSWORD_REUSE";
     const hashedPassword = await bcrypt.hash(newPassword, 12);
     const session = await Otp.startSession();
     try {
@@ -1063,6 +1068,10 @@ const completeForgotPasswordReset = async (resetToken, newPassword, expectedUser
     const resetTokenHash = hashOtp(resetToken);
     const otpRecord = await findForgotPasswordResetOtp({ resetTokenHash, expectedUserId });
     if (!otpRecord) return false;
+
+    const user = await findUserPasswordByIdAndEmail(otpRecord.userId, otpRecord.email);
+    if (!user) return false;
+    if (user.password && await bcrypt.compare(newPassword, user.password)) return "PASSWORD_REUSE";
 
     const hashedPassword = await bcrypt.hash(newPassword, 12);
     const session = await Otp.startSession();
@@ -1412,6 +1421,9 @@ const completeAdminForgotPasswordReset = async (resetToken, newPassword) => {
     const resetTokenHash = hashOtp(resetToken);
     const otpRecord = await findAdminPasswordResetOtp(resetTokenHash);
     if (!otpRecord) return false;
+    const admin = await findAdminPasswordByIdAndEmail(otpRecord.adminId, otpRecord.email);
+    if (!admin) return false;
+    if (admin.password && await bcrypt.compare(newPassword, admin.password)) return "PASSWORD_REUSE";
     const hashedPassword = await bcrypt.hash(newPassword, 12);
     const changedAt = new Date();
     const session = await Otp.startSession();
