@@ -102,9 +102,11 @@
                                 <span class="users-empty-icon"
                                     ><i data-lucide="users-round" aria-hidden="true"></i
                                 ></span>
-                                <strong>No users match your filters</strong>
+                                <strong><%= listingData.search ? 'No users match your search' : listingData.status ? 'No users found for this status' : 'No users found' %></strong>
+                                <% if (listingData.search || listingData.status) { %>
                                 <p class="users-empty-helper">Try adjusting your search or filters.</p>
                                 <button class="button button-quiet" type="button" data-clear-filters>Clear filters</button>
+                                <% } %>
                             </div>
                         </td>
                     </tr>
@@ -113,18 +115,7 @@
             </table>
         </div>
 
-        <div class="table-bottom users-table-bottom">
-            <span>Showing <% if (userRows.length && listingData.total > listingData.limit) { %><%= (listingData.page - 1) * listingData.limit + 1 %>–<%= Math.min(listingData.page * listingData.limit, listingData.total) %><% } else { %><%= userRows.length %><% } %> of <%= listingData.total %> users</span>
-            <nav class="pagination users-pagination" aria-label="User list pagination" data-current-page="<%= listingData.page %>">
-                <button class="page-button" type="button" aria-label="Previous page" data-page-step="-1" <%= listingData.page <= 1 ? 'disabled' : '' %>>
-                    <i data-lucide="chevron-left" aria-hidden="true"></i>
-                </button>
-                <span class="users-page-indicator" role="status" aria-live="polite" aria-label="Page <%= listingData.page %> of <%= listingData.totalPages %>"><span class="pager-current"><%= listingData.page %></span><span class="pager-total"> / <%= listingData.totalPages %></span></span>
-                <button class="page-button" type="button" aria-label="Next page" data-page-step="1" <%= listingData.page >= listingData.totalPages ? 'disabled' : '' %>>
-                    <i data-lucide="chevron-right" aria-hidden="true"></i>
-                </button>
-            </nav>
-        </div>
+        <%- include('../../../partials/admin/table-footer', { footer: { entityLabel: 'users', page: listingData.page, pageSize: listingData.limit, total: listingData.total } }) %>
     </section>
 </div>
 <script>
@@ -135,7 +126,7 @@
         search?.addEventListener('input', () => { clearTimeout(timer); timer=setTimeout(()=>apply({search:search.value.trim()}),250); });
         document.querySelectorAll('[data-users-status-menu] [data-status]').forEach(button => button.addEventListener('click', () => { clearTimeout(timer); apply({status:button.dataset.status, search:search.value.trim()}); }));
         document.querySelectorAll('.users-table th').forEach((th,index) => { if(index > 0 && index < 5) { th.tabIndex=0; th.setAttribute('role','button'); th.setAttribute('aria-label',`Sort by ${th.textContent.trim()}`); const sortKeys={1:'status',2:'quizzes',3:'contests',4:'certificates'}; const sort=()=>apply({sortBy:sortKeys[index],order:params.get('sortBy')===sortKeys[index]&&params.get('order')==='asc'?'desc':'asc'}); th.addEventListener('click',sort); th.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sort();}}); } });
-        document.querySelectorAll('[data-page-step]').forEach(button=>button.addEventListener('click',()=>apply({page:String(Number(button.closest('.users-pagination').dataset.currentPage)+Number(button.dataset.pageStep))})));
+        document.querySelector('.users-page [data-table-footer]')?.addEventListener('tablefooter:pagechange', event => apply({page:String(event.detail.page)}));
         document.querySelector('[data-clear-filters]')?.addEventListener('click',()=>{clearTimeout(timer);window.location.href='/admin/users';});
         document.querySelectorAll('.users-data-row').forEach(row=>{const go=()=>window.location.assign(row.dataset.profileHref);row.addEventListener('click',e=>{if(e.target.closest('button, a')) return;go();});row.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target===row){e.preventDefault();go();}});});
         let rowMenu;

@@ -80,7 +80,7 @@
                         <i data-lucide="menu"></i>
                     </button>
                     <div class="crumb">
-                        QUIZZO <span>/</span> <b><%= page.title.toUpperCase() %></b>
+                        QUIZZO <span>/</span> <b><%= (page.nav === 'categories' ? 'Categories' : page.title).toUpperCase() %></b>
                     </div>
                     <div class="top-actions">
                         <time
