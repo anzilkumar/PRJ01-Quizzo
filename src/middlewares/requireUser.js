@@ -1,4 +1,4 @@
-import User from "../models/user.js";
+import { findActiveVerifiedUserById } from "../repositories/userRepository.js";
 import { AUTH_COOKIE_NAME, getAuthCookieOptions, verifyAuthToken } from "../utils/authToken.js";
 
 const getAuthCookie = (cookieHeader) => {
@@ -32,13 +32,7 @@ export const getAuthenticatedUser = async (req, res) => {
         return null;
     }
 
-    const user = await User.findOne({
-        _id: payload.sub,
-        status: "active",
-        isEmailVerified: true,
-    })
-        .select("name email profilePicture referralCode walletBalance performance")
-        .lean();
+    const user = await findActiveVerifiedUserById(payload.sub);
 
     if (!user) {
         res.clearCookie(AUTH_COOKIE_NAME, getAuthCookieOptions());

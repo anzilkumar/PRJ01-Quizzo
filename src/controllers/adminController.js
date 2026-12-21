@@ -1,7 +1,7 @@
 import bcrypt from "bcrypt";
 
-import Admin from "../models/admin.js";
-import User from "../models/user.js";
+import { findAdminProfileById, findAdminWithPasswordById, saveAdmin } from "../repositories/adminRepository.js";
+import { aggregateUserStatusCounts, countUsers, countUsersReferredBy, findAdminUserDetail, findAdminUserListing, findUserReferrerName } from "../repositories/userRepository.js";
 
 import { validatePassword } from "../validators/signupValidation.js";
 
@@ -33,7 +33,7 @@ const postLogin = async (req, res) => {
         if (!admin || !(await bcrypt.compare(password, admin.password)))
             return sendError(res, 401, "Invalid email or password.");
         admin.lastLoginAt = new Date();
-        await admin.save();
+        await saveAdmin(admin);
         res.cookie(
             ADMIN_COOKIE_NAME,
             createAdminAuthToken(admin, { rememberMe }),
@@ -60,7 +60,7 @@ const postProfilePassword = async (req, res) => {
     if (passwordError) return sendError(res, 400, passwordError);
     if (newPassword !== confirmPassword)
         return sendError(res, 400, "Passwords do not match.");
-    const admin = await Admin.findById(req.admin.id).select("+password");
+    const admin = await findAdminWithPasswordById(req.admin.id);
     if (
         !admin ||
         !(await bcrypt.compare(currentPassword || "", admin.password))
@@ -68,7 +68,7 @@ const postProfilePassword = async (req, res) => {
         return sendError(res, 401, "Current password is incorrect.");
     admin.password = await bcrypt.hash(newPassword, 12);
     admin.passwordChangedAt = new Date();
-    await admin.save();
+    await saveAdmin(admin);
     clearAdminCookie(res);
     return res.json({
         success: true,
@@ -91,7 +91,7 @@ const postForgotPassword = async (req, res) => {
         redirect: "/admin/verify-code",
     };
     try {
-        const admin = await Admin.findOne({ email });
+        const admin = await getAdminByEmail(email);
         if (admin) {
             const flowToken = await createAdminForgotPasswordOtp(admin);
             res.cookie(
@@ -230,7 +230,7 @@ const changePassword = (req, res) => {
 };
 
 const profile = async (req, res) => {
-    const admin = await Admin.findById(req.admin.id).lean();
+    const admin = await findAdminProfileById(req.admin.id);
     return res.render("pages/admin/account/profile", {
         page: {
             title: "Profile",
@@ -294,13 +294,18 @@ const users = async (req, res) => {
     if (status) filter.status = status;
     if (search) { const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); filter.$or = [{ name: { $regex: escaped, $options: "i" } }, { email: { $regex: escaped, $options: "i" } }]; }
     const [total, statistics] = await Promise.all([
-        User.countDocuments(filter),
-        User.aggregate([{ $match: { isEmailVerified: true, status: { $in: ["active", "suspended", "deactivated"] } } }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
+        countUsers(filter),
+        aggregateUserStatusCounts(),
     ]);
     const totals = Object.fromEntries(statistics.map((row) => [row._id, row.count]));
     const totalPages = Math.max(1, Math.ceil(total / limit));
     const currentPage = Math.min(page, totalPages);
-    const registeredUsers = await User.find(filter).select("name email status performance createdAt").sort({ [sortFields[sortBy]]: order, _id: 1 }).skip((currentPage - 1) * limit).limit(limit).lean();
+    const registeredUsers = await findAdminUserListing({
+        filter,
+        sort: { [sortFields[sortBy]]: order, _id: 1 },
+        skip: (currentPage - 1) * limit,
+        limit,
+    });
 
     return res.render("pages/admin/list", {
         page: {
@@ -408,11 +413,11 @@ const quizDetail = (req, res) =>
 
 const userDetail = async (req, res) => {
     if (!/^[a-f\d]{24}$/i.test(req.params.id)) return res.status(404).render("pages/errors/404");
-    const user = await User.findOne({ _id: req.params.id, isEmailVerified: true, status: { $in: ["active", "suspended", "deactivated"] } }).select("name email status profilePicture referralCode referredBy walletBalance performance createdAt lastLoginAt").lean();
+    const user = await findAdminUserDetail(req.params.id);
     if (!user) return res.status(404).render("pages/errors/404");
     const [referredCount, referrer] = await Promise.all([
-        User.countDocuments({ referredBy: user._id }),
-        user.referredBy ? User.findById(user.referredBy).select("name").lean() : null,
+        countUsersReferredBy(user._id),
+        user.referredBy ? findUserReferrerName(user.referredBy) : null,
     ]);
     const lastActiveLabel = (() => {
         if (!user.lastLoginAt) return "Unavailable";

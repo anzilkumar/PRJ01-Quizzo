@@ -1,7 +1,7 @@
 import { OAuth2Client } from "google-auth-library";
 
-import AuthProvider from "../models/authProvider.js";
-import User from "../models/user.js";
+import { createGoogleUser, deleteGoogleUserById, findUserById, userExistsByEmail } from "../repositories/userRepository.js";
+import { createProviderIdentity, findProviderIdentity } from "../repositories/authProviderRepository.js";
 
 import { ensurePersonalReferralCode } from "./referralCode.js";
 
@@ -67,14 +67,14 @@ export const resolveGoogleUser = async (identity, flow) => {
         throw new Error("GOOGLE_AUTH_INTENT_INVALID");
     }
 
-    const providerIdentity = await AuthProvider.findOne({
+    const providerIdentity = await findProviderIdentity({
         provider: "google",
         providerUserId: identity.providerUserId,
     });
 
     if (providerIdentity) {
         if (flow === "signup") throw new Error("GOOGLE_ACCOUNT_ALREADY_EXISTS");
-        const user = await User.findById(providerIdentity.userId);
+        const user = await findUserById(providerIdentity.userId);
         if (!user || user.status !== "active" || !user.isEmailVerified) {
             throw new Error("GOOGLE_ACCOUNT_UNAVAILABLE");
         }
@@ -82,7 +82,7 @@ export const resolveGoogleUser = async (identity, flow) => {
     }
 
     // A matching email is never sufficient proof to link an existing account.
-    if (await User.exists({ email: identity.email })) {
+    if (await userExistsByEmail(identity.email)) {
         throw new Error(flow === "signup" ? "GOOGLE_ACCOUNT_ALREADY_EXISTS" : "GOOGLE_ACCOUNT_NOT_LINKED");
     }
 
@@ -90,7 +90,7 @@ export const resolveGoogleUser = async (identity, flow) => {
 
     let user;
     try {
-        user = await User.create({
+        user = await createGoogleUser({
             name: identity.name,
             email: identity.email,
             profilePicture: identity.picture,
@@ -101,7 +101,7 @@ export const resolveGoogleUser = async (identity, flow) => {
 
         await ensurePersonalReferralCode(user._id);
 
-        await AuthProvider.create({
+        await createProviderIdentity({
             userId: user._id,
             provider: "google",
             providerUserId: identity.providerUserId,
@@ -109,7 +109,7 @@ export const resolveGoogleUser = async (identity, flow) => {
         });
     } catch (error) {
         if (error.code === 11000) throw new Error("GOOGLE_ACCOUNT_ALREADY_EXISTS", { cause: error });
-        if (user) await User.deleteOne({ _id: user._id }).catch(() => {});
+        if (user) await deleteGoogleUserById(user._id).catch(() => {});
         throw error;
     }
 

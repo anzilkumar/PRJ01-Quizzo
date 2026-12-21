@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import { createHash } from "node:crypto";
 
 import User from "../models/user.js";
+import { createPendingUser, deletePendingUnverifiedUserById, findActiveVerifiedUserByEmail, findActiveVerifiedUserWithPasswordById, findUserByEmailForLogin, findUserBySignupEmail, updateActiveVerifiedUserProfile, updateUserPasswordIfUnchanged } from "../repositories/userRepository.js";
 
 import { normalizeName, validateName, validatePassword, validatePasswordConfirmation, validateSignup } from "../validators/signupValidation.js";
 
@@ -69,7 +70,7 @@ const postLogin = async (req, res) => {
     }
 
     try {
-        const user = await User.findOne({ email }).select("+password");
+        const user = await findUserByEmailForLogin(email);
 
         if (!user) {
             return sendLoginError(
@@ -144,7 +145,7 @@ const postSignup = async (req, res) => {
         }
 
         // 2. Check for an existing account
-        const existingUser = await User.findOne({ email: values.email });
+        const existingUser = await findUserBySignupEmail(values.email);
 
         if (existingUser) {
             return res.status(409).json({
@@ -157,7 +158,7 @@ const postSignup = async (req, res) => {
         const hashedPassword = await bcrypt.hash(values.password, 12);
 
         // 4. Create pending user
-        const user = await User.create({
+        const user = await createPendingUser({
             name: values.name,
             email: values.email,
             password: hashedPassword,
@@ -173,11 +174,7 @@ const postSignup = async (req, res) => {
         } catch (error) {
             // Remove the pending account if OTP initiation fails.
             try {
-                await User.deleteOne({
-                    _id: user._id,
-                    status: "pending",
-                    isEmailVerified: false,
-                });
+                await deletePendingUnverifiedUserById(user._id);
             } catch {
                 // Preserve the OTP initiation error if pending-user cleanup fails.
             }
@@ -306,11 +303,7 @@ const postVerifyEmail = async (req, res) => {
 
         const normalizedEmail =
             typeof email === "string" ? email.trim().toLowerCase() : "";
-        const user = await User.findOne({
-            email: normalizedEmail,
-            status: "active",
-            isEmailVerified: true,
-        });
+        const user = await findActiveVerifiedUserByEmail(normalizedEmail);
 
         if (!user) {
             return res.status(500).json({
@@ -407,15 +400,7 @@ const postEditProfile = async (req, res) => {
     }
 
     try {
-        const user = await User.findOneAndUpdate(
-            { _id: req.user._id, status: "active", isEmailVerified: true },
-            { $set: { name } },
-            {
-                new: true,
-                runValidators: true,
-                select: "name email profilePicture referralCode walletBalance performance",
-            },
-        ).lean();
+        const user = await updateActiveVerifiedUserProfile(req.user._id, name);
         if (!user)
             return res
                 .status(404)
@@ -482,11 +467,7 @@ const postProfileChangePassword = async (req, res) => {
                 message: confirmationError,
             });
     try {
-        const user = await User.findOne({
-            _id: req.user._id,
-            status: "active",
-            isEmailVerified: true,
-        }).select("+password");
+        const user = await findActiveVerifiedUserWithPasswordById(req.user._id);
         if (!user?.password)
             return res
                 .status(400)
@@ -514,10 +495,12 @@ const postProfileChangePassword = async (req, res) => {
                 });
         const password = await bcrypt.hash(newPassword, 12);
         const changedAt = new Date();
-        const result = await User.updateOne(
-            { _id: user._id, password: user.password, status: "active" },
-            { $set: { password, passwordChangedAt: changedAt } },
-        );
+        const result = await updateUserPasswordIfUnchanged({
+            userId: user._id,
+            currentPassword: user.password,
+            password,
+            changedAt,
+        });
         if (result.modifiedCount !== 1)
             return res
                 .status(409)

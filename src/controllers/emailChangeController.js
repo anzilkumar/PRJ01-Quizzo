@@ -1,5 +1,6 @@
-import User from "../models/user.js";
 import Otp from "../models/otp.js";
+import { invalidateConfirmedEmailChangeOtps, invalidateEmailChangeOtpsForUser } from "../repositories/otpRepository.js";
+import { cancelEmailChange, confirmEmailChange, emailExistsForAnotherUser, findDuplicateEmailForConfirmation, findEmailChangeActiveUser, findEmailChangeConfirmationUser, findEmailChangePageUser, findEmailChangeUser, reserveEmailChange, setEmailChangeProposedEmail } from "../repositories/userRepository.js";
 
 import { normalizeEmail, validateEmail } from "../validators/signupValidation.js";
 import { createEmailChangeOtp, getEmailChangeOtpRecord, newEmailChangeOperationId, resendEmailChangeOtp, verifyEmailChangeOtp, } from "../services/otp.js";
@@ -36,9 +37,7 @@ const operationExpired = (user) =>
     user.emailChangeOperationExpiresAt <= new Date();
 
 const getPage = async (req, res) => {
-    const user = await User.findById(req.user._id).select(
-        "email emailChangeOperationId emailChangeOperationExpiresAt emailChangeProposedEmail",
-    );
+    const user = await findEmailChangePageUser(req.user._id);
     const queryEmail = normalizeEmail(req.query.email);
     let proposedEmail = queryEmail;
     let initialStep = "current-send";
@@ -129,44 +128,17 @@ const getPage = async (req, res) => {
 };
 
 const postStart = async (req, res) => {
-    const user = await User.findOne({
-        _id: req.user._id,
-        status: "active",
-        isEmailVerified: true,
-    }).select("email");
+    const user = await findEmailChangeActiveUser(req.user._id);
     if (!user) return fail(res, 404, "Your account could not be found.");
     const operationId = newEmailChangeOperationId();
-    const reserved = await User.updateOne(
-        {
-            _id: user._id,
-            email: user.email,
-            status: "active",
-            isEmailVerified: true,
-        },
-        {
-            $set: {
-                emailChangeOperationId: operationId,
-                emailChangeOperationExpiresAt: new Date(
-                    Date.now() + 30 * 60 * 1000,
-                ),
-                emailChangeProposedEmail: null,
-            },
-        },
-    );
+    const reserved = await reserveEmailChange({ userId: user._id, email: user.email, operationId, expiresAt: new Date(Date.now() + 30 * 60 * 1000) });
     if (reserved.modifiedCount !== 1)
         return fail(
             res,
             409,
             "Your account changed. Reload the page and try again.",
         );
-    await Otp.updateMany(
-        {
-            userId: user._id,
-            purpose: { $in: ["email-change-current", "email-change-new"] },
-            isUsed: false,
-        },
-        { $set: { isUsed: true } },
-    );
+    await invalidateEmailChangeOtpsForUser(user._id);
     clearFlowCookies(res);
     try {
         const sent = await createEmailChangeOtp(
@@ -199,9 +171,7 @@ const postStart = async (req, res) => {
 };
 
 const postVerifyCurrent = async (req, res) => {
-    const user = await User.findById(req.user._id).select(
-        "email emailChangeOperationId emailChangeOperationExpiresAt emailChangeProposedEmail status isEmailVerified",
-    );
+    const user = await findEmailChangeUser(req.user._id);
     const token = readCookie(req, CURRENT_OTP_COOKIE);
     if (
         !user ||
@@ -258,9 +228,7 @@ const postSendNew = async (req, res) => {
     const email = normalizeEmail(req.body?.email);
     const emailError = validateEmail(email);
     if (emailError) return res.status(400).json({ success: false, field: "email", message: emailError });
-    const user = await User.findById(req.user._id).select(
-        "email emailChangeOperationId emailChangeOperationExpiresAt emailChangeProposedEmail status isEmailVerified",
-    );
+    const user = await findEmailChangeUser(req.user._id);
     if (!user || user.status !== "active" || !user.isEmailVerified)
         return fail(res, 404, "Your account could not be found.");
     if (operationExpired(user))
@@ -274,17 +242,9 @@ const postSendNew = async (req, res) => {
             400,
             "Enter an email address different from your current one.",
         );
-    if (await User.exists({ email, _id: { $ne: user._id } }))
+    if (await emailExistsForAnotherUser(email, user._id))
         return fail(res, 409, "An account already uses that email address.");
-    const proposed = await User.updateOne(
-        {
-            _id: user._id,
-            email: user.email,
-            emailChangeOperationId: proof.operationId,
-            emailChangeOperationExpiresAt: { $gt: new Date() },
-        },
-        { $set: { emailChangeProposedEmail: email } },
-    );
+    const proposed = await setEmailChangeProposedEmail({ userId: user._id, email: user.email, operationId: proof.operationId, proposedEmail: email, now: new Date() });
     if (proposed.modifiedCount !== 1)
         return fail(res, 409, "Your email change expired. Start again.");
     try {
@@ -321,9 +281,7 @@ const postVerifyNew = async (req, res) => {
     const email = normalizeEmail(req.body?.email);
     const emailError = validateEmail(email);
     if (emailError) return res.status(400).json({ success: false, field: "email", message: emailError });
-    const user = await User.findById(req.user._id).select(
-        "email emailChangeOperationId emailChangeOperationExpiresAt emailChangeProposedEmail status isEmailVerified",
-    );
+    const user = await findEmailChangeUser(req.user._id);
     if (!user || user.status !== "active" || !user.isEmailVerified)
         return fail(res, 404, "Your account could not be found.");
     if (operationExpired(user))
@@ -338,7 +296,7 @@ const postVerifyNew = async (req, res) => {
             400,
             "Request a verification code for this email address first.",
         );
-    if (await User.exists({ email, _id: { $ne: user._id } }))
+    if (await emailExistsForAnotherUser(email, user._id))
         return fail(res, 409, "An account already uses that email address.");
     try {
         const result = await verifyEmailChangeOtp(
@@ -379,18 +337,7 @@ const postConfirm = async (req, res) => {
         let confirmedEmail = "";
         await session.withTransaction(async () => {
             const now = new Date();
-            const user = await User.findOne({
-                _id: req.user._id,
-                status: "active",
-                isEmailVerified: true,
-                emailChangeOperationId: { $ne: null },
-                emailChangeOperationExpiresAt: { $gt: now },
-                emailChangeProposedEmail: { $type: "string", $ne: "" },
-            })
-                .select(
-                    "email emailChangeOperationId emailChangeOperationExpiresAt emailChangeProposedEmail",
-                )
-                .session(session);
+            const user = await findEmailChangeConfirmationUser({ userId: req.user._id, now, session });
             if (!user || !currentProof || !newOtpToken)
                 throw new Error("EMAIL_CHANGE_OPERATION_INVALID");
             const currentVerification = await getEmailChangeOtpRecord(
@@ -419,47 +366,17 @@ const postConfirm = async (req, res) => {
                 newVerification.record.deliveryStatus !== "sent"
             )
                 throw new Error("EMAIL_CHANGE_NEW_UNVERIFIED");
-            const duplicate = await User.findOne({
-                email: user.emailChangeProposedEmail,
-                _id: { $ne: user._id },
-            })
-                .select("_id")
-                .session(session)
-                .lean();
+            const duplicate = await findDuplicateEmailForConfirmation({ email: user.emailChangeProposedEmail, userId: user._id, session });
             if (duplicate) throw new Error("EMAIL_CHANGE_DUPLICATE");
-            const updated = await User.updateOne(
-                {
-                    _id: user._id,
-                    email: user.email,
-                    emailChangeOperationId: user.emailChangeOperationId,
-                    emailChangeProposedEmail: user.emailChangeProposedEmail,
-                    emailChangeOperationExpiresAt: { $gt: now },
-                    status: "active",
-                    isEmailVerified: true,
-                },
-                {
-                    $set: {
-                        email: user.emailChangeProposedEmail,
-                        emailChangeOperationId: null,
-                        emailChangeOperationExpiresAt: null,
-                        emailChangeProposedEmail: null,
-                    },
-                },
-                { session, runValidators: true },
-            );
+            const updated = await confirmEmailChange({ userId: user._id, email: user.email, operationId: user.emailChangeOperationId, proposedEmail: user.emailChangeProposedEmail, now, session });
             if (updated.modifiedCount !== 1)
                 throw new Error("EMAIL_CHANGE_OPERATION_INVALID");
-            const invalidated = await Otp.updateMany(
-                {
-                    userId: user._id,
-                    operationId: user.emailChangeOperationId,
-                    purpose: {
-                        $in: ["email-change-current", "email-change-new"],
-                    },
-                },
-                { $set: { isUsed: true, cleanupAt: now } },
-                { session },
-            );
+            const invalidated = await invalidateConfirmedEmailChangeOtps({
+                userId: user._id,
+                operationId: user.emailChangeOperationId,
+                now,
+                session,
+            });
             if (invalidated.acknowledged !== true)
                 throw new Error("EMAIL_CHANGE_OTP_INVALIDATION_FAILED");
             confirmedEmail = user.emailChangeProposedEmail;
@@ -502,9 +419,7 @@ const postConfirm = async (req, res) => {
 
 const postResend = async (req, res) => {
     const stage = req.body?.stage;
-    const user = await User.findById(req.user._id).select(
-        "email emailChangeOperationId emailChangeOperationExpiresAt emailChangeProposedEmail status isEmailVerified",
-    );
+    const user = await findEmailChangeUser(req.user._id);
     if (!user || !user.emailChangeOperationId || operationExpired(user))
         return fail(res, 400, "This email change has expired. Start again.");
     try {
@@ -564,24 +479,8 @@ const postResend = async (req, res) => {
 };
 
 const postCancel = async (req, res) => {
-    await User.updateOne(
-        { _id: req.user._id },
-        {
-            $set: {
-                emailChangeOperationId: null,
-                emailChangeOperationExpiresAt: null,
-                emailChangeProposedEmail: null,
-            },
-        },
-    );
-    await Otp.updateMany(
-        {
-            userId: req.user._id,
-            purpose: { $in: ["email-change-current", "email-change-new"] },
-            isUsed: false,
-        },
-        { $set: { isUsed: true } },
-    );
+    await cancelEmailChange(req.user._id);
+    await invalidateEmailChangeOtpsForUser(req.user._id);
     clearFlowCookies(res);
     return res.json({ success: true });
 };

@@ -1,5 +1,7 @@
 import User from "../models/user.js";
+import { findActiveVerifiedUserForPasswordRecovery, findActiveVerifiedUserForProfilePassword, findActiveVerifiedUserWithPasswordById, findPasswordRecoveryUserByEmail } from "../repositories/userRepository.js";
 import Otp from "../models/otp.js";
+import { findValidForgotPasswordOtpForUser } from "../repositories/otpRepository.js";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 import { cancelOtp, completeForgotPasswordReset, createForgotPasswordOtp, getOtpState, resendOtp, hasValidForgotPasswordAuthorization, verifyForgotPasswordOtp, createAuthenticatedPasswordChangeOtp, getAuthenticatedPasswordChangeOtpState, resendAuthenticatedPasswordChangeOtp, verifyAuthenticatedPasswordChangeOtp, hasValidAuthenticatedPasswordChangeAuthorization, completeAuthenticatedPasswordChange, } from "../services/otp.js";
@@ -109,8 +111,7 @@ const getProfileBoundEmail = async (req, submittedEmail, includePassword = false
 };
 
 const findProfileRecoveryUser = (userId, includePassword = false) =>
-    User.findOne({ _id: userId, status: "active", isEmailVerified: true })
-        .select(includePassword ? "email +password" : "email");
+    findActiveVerifiedUserForPasswordRecovery(userId, includePassword);
 
 const getForgotPassword = async (req, res, next) => {
     try {
@@ -291,14 +292,7 @@ const postForgotPassword = async (req, res) => {
             if (emailError) {
                 return res.status(400).json({ success: false, message: emailError });
             }
-            user = await User.findOne({
-                email,
-                $or: [
-                    { status: "active", isEmailVerified: true },
-                    { status: "pending", isEmailVerified: false },
-                ],
-                password: { $exists: true, $ne: null },
-            }).select("+password");
+            user = await findPasswordRecoveryUserByEmail(email);
             clearResetContext(res);
         }
 
@@ -348,15 +342,7 @@ const postVerifyCode = async (req, res) => {
                 ? req.body.email.trim().toLowerCase()
                 : "";
         if (bound.resetContext === "profile") {
-            const accountOtp = await Otp.findOne({
-                userId: bound.user._id,
-                email,
-                purpose: "forgot-password",
-                deliveryStatus: "sent",
-                isUsed: false,
-                expiresAt: { $gt: new Date() },
-                attempts: { $lt: 5 },
-            }).select("_id");
+            const accountOtp = await findValidForgotPasswordOtpForUser({ userId: bound.user._id, email });
             if (!accountOtp) {
                 return res.status(400).json({
                     success: false,
@@ -451,7 +437,7 @@ const postChangePassword = async (req, res) => {
 
 const postStartProfilePasswordChange = async (req, res) => {
     try {
-        const user = await User.findOne({ _id: req.user._id, status: "active", isEmailVerified: true }).select("email status isEmailVerified +password");
+        const user = await findActiveVerifiedUserWithPasswordById(req.user._id);
         if (!user?.password) return res.status(400).json({ success: false, message: "This account does not have a password to change." });
         res.clearCookie(PROFILE_PASSWORD_OTP_COOKIE, otpFlowCookieOptions());
         res.clearCookie(PROFILE_PASSWORD_RESET_COOKIE, resetCookieOptions());
@@ -466,7 +452,7 @@ const postStartProfilePasswordChange = async (req, res) => {
 
 const postVerifyProfilePasswordOtp = async (req, res) => {
     try {
-        const user = await User.findOne({ _id: req.user._id, status: "active", isEmailVerified: true }).select("email status isEmailVerified");
+        const user = await findActiveVerifiedUserForProfilePassword(req.user._id);
         if (!user || user.status !== "active" || !user.isEmailVerified) return res.status(404).json({ success: false, message: "Your account could not be found." });
         const result = await verifyAuthenticatedPasswordChangeOtp(user, getCookie(req, PROFILE_PASSWORD_OTP_COOKIE), req.body?.otp);
         if (!result.success) return res.status(400).json(result);
@@ -499,7 +485,7 @@ const postConfirmProfilePasswordChange = async (req, res) => {
 
 const postResendProfilePasswordOtp = async (req, res) => {
     try {
-        const user = await User.findOne({ _id: req.user._id, status: "active", isEmailVerified: true }).select("email status isEmailVerified");
+        const user = await findActiveVerifiedUserForProfilePassword(req.user._id);
         if (!user || user.status !== "active" || !user.isEmailVerified) return res.status(404).json({ success: false, message: "Your account could not be found." });
         const result = await resendAuthenticatedPasswordChangeOtp(user, getCookie(req, PROFILE_PASSWORD_OTP_COOKIE));
         return res.status(result.success ? 200 : result.status).json(result);
@@ -510,7 +496,7 @@ const postResendProfilePasswordOtp = async (req, res) => {
 
 const getProfilePasswordChange = async (req, res, next) => {
     try {
-        const user = await User.findOne({ _id: req.user._id, status: "active", isEmailVerified: true }).select("email status isEmailVerified");
+        const user = await findActiveVerifiedUserForProfilePassword(req.user._id);
         if (!user) return res.redirect("/");
         const resetToken = getCookie(req, PROFILE_PASSWORD_RESET_COOKIE);
         let initialStage = "send";

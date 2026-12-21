@@ -1,6 +1,6 @@
 import bcrypt from "bcrypt";
 
-import Admin from "../models/admin.js";
+import { adminEmailExists, createAdmin, findAdminByEmail } from "../repositories/adminRepository.js";
 
 import { validateEmail } from "../validators/signupValidation.js";
 
@@ -63,10 +63,10 @@ const parseAdminAccounts = () => {
 export const provisionAdminAccounts = async () => {
     const accounts = parseAdminAccounts();
     for (const account of accounts) {
-        if (await Admin.exists({ email: account.email })) continue;
+        if (await adminEmailExists(account.email)) continue;
         const password = await bcrypt.hash(account.password, 12);
         try {
-            await Admin.create({
+            await createAdmin({
                 name: account.name,
                 email: account.email,
                 password,
@@ -78,14 +78,6 @@ export const provisionAdminAccounts = async () => {
     }
 };
 
-export const getAdminByEmail = (email, { includePassword = false } = {}) => {
-    let query = Admin.findOne({
-        email: String(email || "")
-            .trim()
-            .toLowerCase(),
-    });
-    if (includePassword) query = query.select("+password");
-    return query;
-};
+export const getAdminByEmail = findAdminByEmail;
 
 export { validateEmail };

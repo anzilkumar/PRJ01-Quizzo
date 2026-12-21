@@ -1,10 +1,7 @@
-import User from "../models/user.js";
+import { updateActiveVerifiedUserLastLogin } from "../repositories/userRepository.js";
 
 export const updateUserLastLogin = async (userId) => {
-    const result = await User.updateOne(
-        { _id: userId, status: "active", isEmailVerified: true },
-        { $set: { lastLoginAt: new Date() } },
-    );
+    const result = await updateActiveVerifiedUserLastLogin(userId);
 
     if (result.matchedCount !== 1) {
         throw new Error("AUTHENTICATED_USER_NOT_FOUND");

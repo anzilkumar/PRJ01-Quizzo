@@ -1,4 +1,4 @@
-import Admin from "../models/admin.js";
+import { findAdminAuthById } from "../repositories/adminRepository.js";
 import { ADMIN_COOKIE_NAME, clearAdminCookie, readCookie, verifyAdminAuthToken } from "../utils/adminAuthToken.js";
 
 const getAuthenticatedAdmin = async (req, res) => {
@@ -17,7 +17,7 @@ const getAuthenticatedAdmin = async (req, res) => {
         return null;
     }
 
-    const admin = await Admin.findById(payload.sub).select("name email passwordChangedAt").lean();
+    const admin = await findAdminAuthById(payload.sub);
     const changedAt = admin?.passwordChangedAt?.getTime?.();
     if (!admin || (changedAt && payload.iat * 1000 < changedAt)) {
         clearAdminCookie(res);
